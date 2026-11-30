@@ -61,7 +61,7 @@ func (s *server) login(w http.ResponseWriter, r *http.Request, body []byte) {
 	}
 	s.fill(r.Context(), a)
 	log.Printf("[stumble] login user=%d version=%s nsa=%t", a.ID, req.Version, id.NSAID != "")
-	writeJSON(w, http.StatusOK, s.userResponse(a, req.Version, req.DeviceId))
+	writeJSON(w, http.StatusOK, s.userResponse(a, req.Version, req.DeviceId, id))
 }
 
 // userResponse is the client's BackendUserResponse: {User, TermsOfServiceAccepted, PhotonJwt,
@@ -78,8 +78,8 @@ type userResponse struct {
 	EquippedCosmetics      any            `json:"EquippedCosmetics"`
 }
 
-func (s *server) userResponse(a *account, version, deviceID string) userResponse {
-	photon := s.photonJWT(a)
+func (s *server) userResponse(a *account, version, deviceID string, id identity) userResponse {
+	photon := s.photonJWT(a, id)
 	// Every field of the client's User, from the type's own shape (user.json): a null nested object
 	// (BattlePass, XpRoad, Settings, ...) throws inside the client's login handling.
 	var user map[string]any
@@ -128,14 +128,23 @@ func secondsSince(iso string) int {
 }
 
 // photonJWT is the token the client hands Photon's custom authentication (auth type "jwt").
-func (s *server) photonJWT(a *account) string {
-	return s.signJWT(map[string]any{
+// Forward the console's OpenPak credential claims ("openpak" / "bs:did") from x-authorization so
+// openpak-photon can resolve and verify the player's OpenPak account on the NameServer.
+func (s *server) photonJWT(a *account, id identity) string {
+	claims := map[string]any{
 		"sub":  a.StumbleID,
 		"uid":  a.ID,
 		"name": a.Username,
 		"iat":  time.Now().Unix(),
 		"exp":  time.Now().Add(24 * time.Hour).Unix(),
-	})
+	}
+	if id.OpenPak != "" {
+		claims["openpak"] = id.OpenPak
+	}
+	if id.BsDid != "" {
+		claims["bs:did"] = id.BsDid
+	}
+	return s.signJWT(claims)
 }
 
 func (s *server) signJWT(claims map[string]any) string {
