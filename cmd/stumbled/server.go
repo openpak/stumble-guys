@@ -157,9 +157,12 @@ func logRequest(tag string, r *http.Request, body []byte) {
 }
 
 // identity is who a request comes from: the console's NSA id token (x-authorization) names the
-// Nintendo account; the "authorization" JSON header carries our session token after login.
+// Nintendo account (and carries OpenPak's "openpak" / "bs:did" claims for Photon auth); the
+// "authorization" JSON header carries our session token after login.
 type identity struct {
 	NSAID   string // the token's sub claim
+	OpenPak string // the token's openpak claim (nx2.*)
+	BsDid   string // the token's bs:did claim
 	Session string
 }
 
@@ -167,6 +170,8 @@ func requestIdentity(r *http.Request) identity {
 	var id identity
 	if t := r.Header.Get("x-authorization"); t != "" {
 		id.NSAID = jwtClaim(t, "sub")
+		id.OpenPak = jwtClaim(t, "openpak")
+		id.BsDid = jwtClaim(t, "bs:did")
 	}
 	if a := r.Header.Get("authorization"); strings.HasPrefix(strings.TrimSpace(a), "{") {
 		var h struct{ Token string }
