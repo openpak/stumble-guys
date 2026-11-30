@@ -1,5 +1,13 @@
 # Changelog — stumble-guys
 
+## v0.4.2 — 2026-11-30
+
+- **Fix all three JSON schema mismatches that stalled login in `shared.json` and `GET /bots` (`openpak/prds#12`):**
+  - `LevelsSettings.BotVisuals[*]`: `Skins`, `Footsteps`, `SocialEmotes`, and `VictoryAnimations` are single `BotVisualCosmeticConfig` objects (`{"CosmeticIds": [...], "PercentageOfBotsUsingThem": 100}`), not 1-element arrays (verified in `BotsCosmetics::GetSkin`/`GetFootsteps`/`GetVictoryAnimation`/`GetSocialEmote` and `Stumble.Common.dll`). Also added `MultiplayerFlowMode: 0`.
+  - `RoundLevels_v2[*]`: `AllowedRounds` is `List<AllowedRoundConfig>` (`[{"RoundNumber": 1, "Chance": 100.0}, ...]`), not `[]int`, and each entry now includes `Platforms: ["Switch"]`, `MinVersion: "0.0.0"`, `MaxVersion: "999.0.0"` (`RoundLevelV2Config`).
+  - `GET /bots` (`cmd/stumbled/bots.go`): `BotDefinition.SocialEmoteIds` is `List<int>` (integer `InternalID`s from `Emotes_v2`, verified in `BotsCosmetics::GetSocialEmote` and `OverrideBotsCosmeticsInterceptor::BeforeStartSimulation`), not `[]string`.
+  - Applied `tools/catalog/gen_catalog.py` to `cmd/stumbled/shared.json` (796 skins, 15 footsteps, 12 animations, 31 emotes, 1 BotVisuals entry, 6 RoundLevels_v2 entries) and added `TestSharedConfigSchemaMatchesClient`.
+
 ## v0.4.1 — 2026-11-05
 
 - GET /bots lists 24 bots whose cosmetics come from the served config (an empty list while the config has no cosmetics). Catalog generator: cosmetics carry Platforms [Switch], MinVersion 0.0.0, MaxVersion 999.0.0; an empty MinVersion stalled the client login (prds#12).

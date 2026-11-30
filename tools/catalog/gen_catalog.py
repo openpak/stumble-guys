@@ -78,18 +78,21 @@ def main():
     cfg['Animations_v2'] = [dict(ID=x, **cosmetic(x)) for x in anims]
     cfg['Emotes_v2'] = [dict(ID=x, InternalID=i + 1, **cosmetic(x)) for i, x in enumerate(emotes)]
     if not a.no_bots:
-        def pct(ids): return [{"CosmeticIds": ids, "PercentageOfBotsUsingThem": 100}]
+        def pct(ids): return {"CosmeticIds": ids, "PercentageOfBotsUsingThem": 100}
         cfg['LevelsSettings'] = {"BotVisuals": [{
             "StartDateTime": "2020-01-01T00:00:00Z", "EndDateTime": "2099-01-01T00:00:00Z", "ApplyInEveryGameMode": True,
-            "SpecificEventId": "", "InitialMinTimerToShowEmote": 5, "InitialMaxTimerToShowEmote": 15,
+            "MultiplayerFlowMode": 0, "SpecificEventId": "", "InitialMinTimerToShowEmote": 5, "InitialMaxTimerToShowEmote": 15,
             "MinTimerToShowEmote": 10, "MaxTimerToShowEmote": 30, "PercentageToShowEmoteAfterBeenStumbled": 20,
             "PercentageToShowEmoteAfterBeenHitWithAbility": 20, "PercentageToShowEmoteRandomly": 10,
             "Skins": pct(['SKIN1']), "Footsteps": pct(['footsteps_smoke']), "SocialEmotes": pct(emotes[:4]),
             "VictoryAnimations": pct(['animation1'])}]}
     if not a.no_rounds:
         race = [l for l in levels if 'RACE_TO_FINISH' in l['tags'] and l['id'] in ('IPL_047_Flame', 'SSL_015_slides')]
-        cfg['RoundLevels_v2'] = [{"LevelID": l['id'], "AllowedRounds": [1, 2, 3, 4, 5], "MatchmakingPool": p}
-                                 for l in sorted(race, key=lambda l: l['id']) for p in (1, 2, 3)]
+        allowed = [{"RoundNumber": r, "Chance": 100.0} for r in (1, 2, 3)]
+        cfg['RoundLevels_v2'] = [{
+            "LevelID": l['id'], "AllowedRounds": allowed, "MatchmakingPool": p,
+            "Platforms": ["Switch"], "MinVersion": "0.0.0", "MaxVersion": "999.0.0",
+        } for l in sorted(race, key=lambda l: l['id']) for p in (1, 2, 3)]
     with open(a.shared, 'w') as f:
         json.dump(cfg, f, indent=1)
         f.write('\n')
