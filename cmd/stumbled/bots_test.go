@@ -9,7 +9,7 @@ import (
 func TestBotDefinitionsUseTheServedCosmetics(t *testing.T) {
 	s := &server{shared: []byte(`{"Skins_v4":[{"SkinID":"SKIN1"},{"SkinID":"SKIN2"}],"Footsteps_v2":[{"ID":"footsteps_smoke"}],"Animations_v2":[{"ID":"animation1"}],"Emotes_v2":[{"ID":"emote_a","InternalID":11},{"ID":"emote_b","InternalID":22}]}`)}
 	bots := s.botDefinitions()
-	if len(bots) != 24 || bots[1]["SkinId"] != "SKIN2" || bots[0]["FootstepsId"] != "footsteps_smoke" {
+	if len(bots) < 32 || len(bots) != 64 || bots[1]["SkinId"] != "SKIN2" || bots[0]["FootstepsId"] != "footsteps_smoke" {
 		t.Fatalf("bots = %v", bots[:2])
 	}
 	emotes, ok := bots[0]["SocialEmoteIds"].([]int)
