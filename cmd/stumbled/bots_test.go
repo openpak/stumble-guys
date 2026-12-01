@@ -50,6 +50,14 @@ func TestSharedConfigSchemaMatchesClient(t *testing.T) {
 				Chance      float64
 			}
 		} `json:"RoundLevels_v2"`
+		PhotonSettings struct {
+			QuantumRuntimeConfig struct {
+				LevelPickFrame  int
+				LevelIntroFrame int
+				StartTimerFrame int
+				GameStartFrame  int
+			}
+		} `json:"PhotonSettings"`
 	}
 	if err := json.Unmarshal(raw, &cfg); err != nil {
 		t.Fatalf("shared.json does not match client C# config schema: %v", err)
@@ -62,5 +70,9 @@ func TestSharedConfigSchemaMatchesClient(t *testing.T) {
 	}
 	if len(cfg.RoundLevels) == 0 || len(cfg.RoundLevels[0].AllowedRounds) == 0 || cfg.RoundLevels[0].MinVersion == "" {
 		t.Fatalf("RoundLevels_v2 missing or malformed: %+v", cfg.RoundLevels)
+	}
+	qrc := cfg.PhotonSettings.QuantumRuntimeConfig
+	if !(0 < qrc.LevelPickFrame && qrc.LevelPickFrame < qrc.LevelIntroFrame && qrc.LevelIntroFrame < qrc.StartTimerFrame && qrc.StartTimerFrame < qrc.GameStartFrame) {
+		t.Fatalf("QuantumRuntimeConfig frames must be strictly increasing > 0 (GameplaySystem.Update uses exact == checks starting at tick 1): %+v", qrc)
 	}
 }
