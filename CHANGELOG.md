@@ -1,5 +1,9 @@
 # Changelog — stumble-guys
 
+## v0.4.5 — 2026-12-01
+
+- **Populate `QuantumRuntimeConfig` frame schedule in `shared.json` (`openpak/prds#12`):** `Quantum.GameplaySystem.Update` (`0x045e524c`) increments `RoundTick` starting from `1` and checks exact equality (`==`) against `LevelPickFrame`, `LevelIntroFrame`, `StartTimerFrame`, `GameStartFrame - 3/2/1*fps`, and `GameStartFrame` before firing `EventGameStart`. With all four fields set to `0`, `EventGameStart` never fired and `SimulationStarter` stayed on `"Next up..."` until timeout despite healthy 30 fps Quantum lockstep ticks. Set to `15 / 60 / 120 / 210` (0.5 s / 2 s / 4 s / 7 s at 30 fps).
+
 ## v0.4.4 — 2026-12-01
 
 - **`GET /bots` serves 64 bot definitions instead of 24 (`openpak/prds#12`):** In Switch 0.82 `SimulationStarter::SetupBots` (`0x04f25a7c`), when `botDefinitions.Count < botCount` (24 < 31 for a 32-player room with 1 human), the client's own fallback branch creates an empty `List<BotDefinition>(botCount)`, calls `AddRange(list)` on itself (leaving `Count == 0`), and indexes `list[24] = ...` (`List<T>.set_Item`), throwing `ArgumentOutOfRangeException` (`ClientException`) ~226 ms after Photon `START` before `QuantumRunner::StartGame`. Serving 64 bots keeps `SetupBots` on the normal random-selection path.

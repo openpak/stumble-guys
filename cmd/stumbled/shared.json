@@ -13160,10 +13160,10 @@
   "ExtraTimeToJoinMasterIfPartyMergeFailedSeconds": 0,
   "MaxTotalTimeToForceDisconnectSeconds": 0,
   "QuantumRuntimeConfig": {
-   "LevelPickFrame": 0,
-   "LevelIntroFrame": 0,
-   "StartTimerFrame": 0,
-   "GameStartFrame": 0
+   "LevelPickFrame": 15,
+   "LevelIntroFrame": 60,
+   "StartTimerFrame": 120,
+   "GameStartFrame": 210
   },
   "BotsSettings": {
    "MinAddTimer": 0,
