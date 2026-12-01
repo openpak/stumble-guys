@@ -1,5 +1,13 @@
 # Changelog — stumble-guys
 
+## v0.4.4 — 2026-12-01
+
+- **`GET /bots` serves 64 bot definitions instead of 24 (`openpak/prds#12`):** In Switch 0.82 `SimulationStarter::SetupBots` (`REDACTED_ADDR`), when `botDefinitions.Count < botCount` (24 < 31 for a 32-player room with 1 human), the client's own fallback branch creates an empty `List<BotDefinition>(botCount)`, calls `AddRange(list)` on itself (leaving `Count == 0`), and indexes `list[24] = ...` (`List<T>.set_Item`), throwing `ArgumentOutOfRangeException` (`ClientException`) ~226 ms after Photon `START` before `QuantumRunner::StartGame`. Serving 64 bots keeps `SetupBots` on the normal random-selection path.
+
+## v0.4.3 — 2026-11-30
+
+- **`/user/login` forwards OpenPak `x-authorization` claims (`openpak`, `bs:did`) into `PhotonJwt` (`openpak/prds#12`)** so `openpak-photon` can verify public Switch clients directly without requiring LAN IP bypass.
+
 ## v0.4.2 — 2026-11-30
 
 - **Fix all three JSON schema mismatches that stalled login in `shared.json` and `GET /bots` (`openpak/prds#12`):**
