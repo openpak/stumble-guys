@@ -70,8 +70,26 @@ func (g *grpcProfiles) Profile(ctx context.Context, baas string) (profile, error
 // follow drops cache entries when the core pushes a change. It starts at the head of the stream:
 // older events cannot concern entries that were read after them.
 func (g *grpcProfiles) follow(ctx context.Context, c *profileCache, inv *rewardsInventory) {
+	var since uint64
+	started := false
 	for ctx.Err() == nil {
-		err := g.followOnce(ctx, c, inv)
+		if !started {
+			v, err := g.headVersion(ctx)
+			if err != nil {
+				if ctx.Err() != nil {
+					return
+				}
+				log.Printf("[stumble] account core head version: %v; retrying in 5s", err)
+				select {
+				case <-ctx.Done():
+				case <-time.After(5 * time.Second):
+				}
+				continue
+			}
+			since, started = v, true
+			log.Printf("[stumble] account core event stream ready at version %d", since)
+		}
+		err := g.followOnce(ctx, &since, c, inv)
 		if ctx.Err() != nil {
 			return
 		}
@@ -85,12 +103,29 @@ func (g *grpcProfiles) follow(ctx context.Context, c *profileCache, inv *rewards
 	}
 }
 
-func (g *grpcProfiles) followOnce(ctx context.Context, c *profileCache, inv *rewardsInventory) error {
-	head, err := g.events.PollEvents(g.ctx(ctx), &accountv1.PollEventsRequest{SinceVersion: 1 << 62, Limit: 1})
-	if err != nil {
-		return err
+// headVersion walks PollEvents from 0 to find the real current high-water mark.
+// Passing a huge SinceVersion like 1<<62 does not work because account's Poll clamps
+// MaxVersion = max(MaxVersion, sinceVersion), which would skip every future event.
+func (g *grpcProfiles) headVersion(ctx context.Context) (uint64, error) {
+	var since uint64
+	for {
+		pc, cancel := context.WithTimeout(g.ctx(ctx), 5*time.Second)
+		resp, err := g.events.PollEvents(pc, &accountv1.PollEventsRequest{SinceVersion: since, Limit: 1000})
+		cancel()
+		if err != nil {
+			return 0, err
+		}
+		if mv := resp.GetMaxVersion(); mv > since {
+			since = mv
+		}
+		if len(resp.GetEvents()) < 1000 {
+			return since, nil
+		}
 	}
-	stream, err := g.events.SubscribeAccountEvents(g.ctx(ctx), &accountv1.SubscribeAccountEventsRequest{SinceVersion: head.GetMaxVersion()})
+}
+
+func (g *grpcProfiles) followOnce(ctx context.Context, since *uint64, c *profileCache, inv *rewardsInventory) error {
+	stream, err := g.events.SubscribeAccountEvents(g.ctx(ctx), &accountv1.SubscribeAccountEventsRequest{SinceVersion: *since})
 	if err != nil {
 		return err
 	}
@@ -98,6 +133,9 @@ func (g *grpcProfiles) followOnce(ctx context.Context, c *profileCache, inv *rew
 		ev, err := stream.Recv()
 		if err != nil {
 			return err
+		}
+		if v := ev.GetVersion(); v > *since {
+			*since = v
 		}
 		switch ev.GetType() {
 		case "profile_updated":
