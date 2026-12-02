@@ -79,5 +79,6 @@ func (s *server) erase(ctx context.Context, account string) (int, error) {
 		}
 	}
 	s.mm.mu.Unlock()
+	s.rewards.drop(account)
 	return n, nil
 }

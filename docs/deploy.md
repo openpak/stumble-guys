@@ -23,6 +23,8 @@ routed by `Host`. Unknown routes are logged with their body and answered `{}`.
 | `-data` | legacy directory with `users.json` and `collector/`, imported once into Postgres, files kept |
 | `-shared` | a game config (SharedData JSON) to serve instead of the built-in one |
 | `-jwt-key` / `STUMBLE_JWT_KEY` | HMAC key for the Photon and matchmaking tokens |
+| `REWARDS_EVENTS_URL` / `STUMBLE_REWARDS_URL` | OpenPak Rewards base URL (e.g. `http://openpak-rewards:20180`); enables Rewards-backed cosmetics |
+| `REWARDS_EVENTS_KEY[_FILE]` / `STUMBLE_REWARDS_KEY[_FILE]` | Rewards internal/events key (`X-Internal-Key`) for `/internal/v1/adapter/inventory` and `/internal/v1/adapter/equipped` |
 
 ## Rewards session events
 
