@@ -69,14 +69,15 @@ func (g *grpcProfiles) Profile(ctx context.Context, baas string) (profile, error
 
 // follow drops cache entries when the core pushes a change. It starts at the head of the stream:
 // older events cannot concern entries that were read after them.
-func (g *grpcProfiles) follow(ctx context.Context, c *profileCache) {
+func (g *grpcProfiles) follow(ctx context.Context, c *profileCache, inv *rewardsInventory) {
 	for ctx.Err() == nil {
-		err := g.followOnce(ctx, c)
+		err := g.followOnce(ctx, c, inv)
 		if ctx.Err() != nil {
 			return
 		}
 		log.Printf("[stumble] account core stream: %v; resuming in 5s", err)
-		c.clear() // events may have been missed
+		c.clear()   // events may have been missed
+		inv.clear() // revalidate cosmetics after reconnect
 		select {
 		case <-ctx.Done():
 		case <-time.After(5 * time.Second):
@@ -84,7 +85,7 @@ func (g *grpcProfiles) follow(ctx context.Context, c *profileCache) {
 	}
 }
 
-func (g *grpcProfiles) followOnce(ctx context.Context, c *profileCache) error {
+func (g *grpcProfiles) followOnce(ctx context.Context, c *profileCache, inv *rewardsInventory) error {
 	head, err := g.events.PollEvents(g.ctx(ctx), &accountv1.PollEventsRequest{SinceVersion: 1 << 62, Limit: 1})
 	if err != nil {
 		return err
@@ -99,8 +100,17 @@ func (g *grpcProfiles) followOnce(ctx context.Context, c *profileCache) error {
 			return err
 		}
 		switch ev.GetType() {
-		case "profile_updated", "link_unlinked", "account_deleted", "account_banned":
+		case "profile_updated":
 			c.dropAccount(ev.GetAccountId())
+		case "link_unlinked", "account_deleted", "account_banned":
+			c.dropAccount(ev.GetAccountId())
+			inv.drop(ev.GetAccountId())
+		case "entitlement_changed":
+			if ev.GetSubjectId() == rewardsGame {
+				if n := inv.drop(ev.GetAccountId()); n > 0 {
+					log.Printf("[stumble] cosmetics cache invalidated for %d player(s) after entitlement_changed", n)
+				}
+			}
 		}
 	}
 }

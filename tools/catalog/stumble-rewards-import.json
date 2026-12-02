@@ -1,0 +1,453 @@
+{
+  "catalog_rev": "switch-0.81.0.21-pilot1",
+  "items": [
+    {
+      "game_ref": "SKIN1",
+      "slot": "skin",
+      "name": "Mr. Stumble",
+      "rarity": "common",
+      "origin": "base",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ]
+    },
+    {
+      "game_ref": "footsteps_smoke",
+      "slot": "footsteps",
+      "name": "Smoke Footsteps",
+      "rarity": "common",
+      "origin": "base",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ]
+    },
+    {
+      "game_ref": "animation1",
+      "slot": "animation",
+      "name": "Victory",
+      "rarity": "common",
+      "origin": "base",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ]
+    },
+    {
+      "game_ref": "emote_happy",
+      "slot": "emote",
+      "name": "Happy Emote",
+      "rarity": "common",
+      "origin": "base",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ]
+    },
+    {
+      "game_ref": "emote_cry",
+      "slot": "emote",
+      "name": "Cry Emote",
+      "rarity": "common",
+      "origin": "base",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ]
+    },
+    {
+      "game_ref": "emote_hi",
+      "slot": "emote",
+      "name": "Hi Emote",
+      "rarity": "common",
+      "origin": "base",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ]
+    },
+    {
+      "game_ref": "emote_gg",
+      "slot": "emote",
+      "name": "GG Emote",
+      "rarity": "common",
+      "origin": "base",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ]
+    },
+    {
+      "game_ref": "emote_haha",
+      "slot": "emote",
+      "name": "Haha Emote",
+      "rarity": "common",
+      "origin": "base",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ]
+    },
+    {
+      "game_ref": "SKIN6",
+      "slot": "skin",
+      "name": "Firefighter",
+      "rarity": "common",
+      "origin": "store",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ],
+      "price": 30
+    },
+    {
+      "game_ref": "SKIN14",
+      "slot": "skin",
+      "name": "Cowboy",
+      "rarity": "common",
+      "origin": "store",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ],
+      "price": 30
+    },
+    {
+      "game_ref": "SKIN20",
+      "slot": "skin",
+      "name": "Chef",
+      "rarity": "common",
+      "origin": "store",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ],
+      "price": 30
+    },
+    {
+      "game_ref": "SKIN64",
+      "slot": "skin",
+      "name": "Penguin",
+      "rarity": "common",
+      "origin": "store",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ],
+      "price": 30
+    },
+    {
+      "game_ref": "SKIN11",
+      "slot": "skin",
+      "name": "Viking",
+      "rarity": "rare",
+      "origin": "store",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ],
+      "price": 80
+    },
+    {
+      "game_ref": "SKIN17",
+      "slot": "skin",
+      "name": "Knight",
+      "rarity": "rare",
+      "origin": "store",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ],
+      "price": 80
+    },
+    {
+      "game_ref": "SKIN22",
+      "slot": "skin",
+      "name": "Pirate",
+      "rarity": "rare",
+      "origin": "store",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ],
+      "price": 80
+    },
+    {
+      "game_ref": "SKIN49",
+      "slot": "skin",
+      "name": "Chicken",
+      "rarity": "rare",
+      "origin": "store",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ],
+      "price": 80
+    },
+    {
+      "game_ref": "SKIN71",
+      "slot": "skin",
+      "name": "Red Panda",
+      "rarity": "rare",
+      "origin": "store",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ],
+      "price": 80
+    },
+    {
+      "game_ref": "SKIN16",
+      "slot": "skin",
+      "name": "Wizard",
+      "rarity": "epic",
+      "origin": "store",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ],
+      "price": 200
+    },
+    {
+      "game_ref": "SKIN21",
+      "slot": "skin",
+      "name": "Ninja",
+      "rarity": "epic",
+      "origin": "store",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ],
+      "price": 200
+    },
+    {
+      "game_ref": "SKIN23",
+      "slot": "skin",
+      "name": "Astronaut",
+      "rarity": "epic",
+      "origin": "store",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ],
+      "price": 200
+    },
+    {
+      "game_ref": "SKIN57",
+      "slot": "skin",
+      "name": "Robot",
+      "rarity": "epic",
+      "origin": "store",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ],
+      "price": 200
+    },
+    {
+      "game_ref": "SKIN55",
+      "slot": "skin",
+      "name": "Golden King",
+      "rarity": "legendary",
+      "origin": "store",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ],
+      "price": 400
+    },
+    {
+      "game_ref": "SKIN69",
+      "slot": "skin",
+      "name": "T-Rex",
+      "rarity": "legendary",
+      "origin": "store",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ],
+      "price": 400
+    },
+    {
+      "game_ref": "footsteps_confetti",
+      "slot": "footsteps",
+      "name": "Confetti Footsteps",
+      "rarity": "common",
+      "origin": "store",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ],
+      "price": 30
+    },
+    {
+      "game_ref": "footsteps_fire",
+      "slot": "footsteps",
+      "name": "Fire Footsteps",
+      "rarity": "rare",
+      "origin": "store",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ],
+      "price": 80
+    },
+    {
+      "game_ref": "footsteps_sparkles",
+      "slot": "footsteps",
+      "name": "Sparkles Footsteps",
+      "rarity": "rare",
+      "origin": "store",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ],
+      "price": 80
+    },
+    {
+      "game_ref": "footsteps_banana",
+      "slot": "footsteps",
+      "name": "Banana Footsteps",
+      "rarity": "rare",
+      "origin": "store",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ],
+      "price": 80
+    },
+    {
+      "game_ref": "footsteps_rainbow",
+      "slot": "footsteps",
+      "name": "Rainbow Footsteps",
+      "rarity": "epic",
+      "origin": "store",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ],
+      "price": 200
+    },
+    {
+      "game_ref": "animation3",
+      "slot": "animation",
+      "name": "Jumping Jack",
+      "rarity": "common",
+      "origin": "store",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ],
+      "price": 30
+    },
+    {
+      "game_ref": "animation8",
+      "slot": "animation",
+      "name": "Breakdance",
+      "rarity": "rare",
+      "origin": "store",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ],
+      "price": 80
+    },
+    {
+      "game_ref": "animation11",
+      "slot": "animation",
+      "name": "Dab Dance",
+      "rarity": "rare",
+      "origin": "store",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ],
+      "price": 80
+    },
+    {
+      "game_ref": "animation10",
+      "slot": "animation",
+      "name": "Backflip",
+      "rarity": "epic",
+      "origin": "store",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ],
+      "price": 200
+    },
+    {
+      "game_ref": "animation12",
+      "slot": "animation",
+      "name": "Floor Spin",
+      "rarity": "epic",
+      "origin": "store",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ],
+      "price": 200
+    },
+    {
+      "game_ref": "emote_angry",
+      "slot": "emote",
+      "name": "Angry Emote",
+      "rarity": "common",
+      "origin": "store",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ],
+      "price": 30
+    },
+    {
+      "game_ref": "emote_cool",
+      "slot": "emote",
+      "name": "Cool Emote",
+      "rarity": "common",
+      "origin": "store",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ],
+      "price": 30
+    },
+    {
+      "game_ref": "emote_thumb",
+      "slot": "emote",
+      "name": "Thumbs Up Emote",
+      "rarity": "common",
+      "origin": "store",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ],
+      "price": 30
+    },
+    {
+      "game_ref": "emote_crown",
+      "slot": "emote",
+      "name": "Crown Emote",
+      "rarity": "rare",
+      "origin": "store",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ],
+      "price": 80
+    },
+    {
+      "game_ref": "emote_dab",
+      "slot": "emote",
+      "name": "Dab Emote",
+      "rarity": "rare",
+      "origin": "store",
+      "deliverable": true,
+      "platforms": [
+        "switch"
+      ],
+      "price": 80
+    }
+  ]
+}

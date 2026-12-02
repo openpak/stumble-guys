@@ -35,10 +35,14 @@ func main() {
 		log.Fatal(err)
 	}
 	s.links = newLinksFromEnv()
+	s.rewards = newRewardsInventory()
+	if s.rewards != nil {
+		log.Printf("[stumble] rewards cosmetics enabled (%s)", s.rewards.base)
+	}
 	var follower *grpcProfiles
 	s.profiles, follower = newProfilesFromEnv()
 	if follower != nil {
-		go follower.follow(context.Background(), s.profiles)
+		go follower.follow(context.Background(), s.profiles, s.rewards)
 	}
 	go func() {
 		h := http.NewServeMux()

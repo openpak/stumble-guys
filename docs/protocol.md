@@ -25,6 +25,23 @@ balances, cosmetics, inventory, battle pass...).
 `GET /user/config` returns the game config (levels, round levels, matchmaking pools, cosmetics,
 shop, Photon settings including the AppId mapping and regions).
 
+## Cosmetics and Rewards
+
+- `User.Skins`, `User.Footsteps`, `User.Animations`, and `User.Emotes` are plain `List<string>`
+  arrays of cosmetic IDs (verified in `Rewards.UserInventoryCache.CopyUserCosmetics`, RVA
+  `0x4EF4030`). Starter defaults (`SKIN1`, `footsteps_smoke`, `animation1`, `emote_happy`,
+  `emote_cry`, `emote_hi`, `emote_gg`, `emote_haha`) are merged with owned Rewards entitlements
+  from `GET /internal/v1/adapter/inventory?namespace=switch&subject=<baas>&game=stumble-guys`
+  (60 s cache with `ETag` revalidation, immediate invalidation on `entitlement_changed`, 24 h
+  stale fallback on Rewards outage).
+- `POST /user-equipped-cosmetics/update` receives `UserEquippedCosmeticsDto` (`Skin`, `Color`,
+  `Animation`, `Footsteps`, `Emote1`–`Emote4`, `ActionEmote1`–`ActionEmote4`), validates each
+  Rewards-managed slot against owned + starter base cosmetics, writes changed slots through to
+  Rewards `PUT /internal/v1/adapter/equipped`, and replies with
+  `UserEquippedCosmeticsUpdateResponse` (`{"EquippedCosmetics": {...}, "PhotonJwt": "..."}`,
+  verified in `CosmeticsService.DeserializeResponse` / `UpdateUserState`, RVA `0x5032460` /
+  `0x5032510`). Revoked or unowned slots are automatically reset to starter defaults.
+
 ## Matchmaking
 
 1. `api`: `/matchmaking/create/signature/latest` with `{Region, GameMode, Variant,

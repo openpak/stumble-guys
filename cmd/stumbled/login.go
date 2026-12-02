@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	_ "embed"
@@ -9,6 +10,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -60,8 +62,9 @@ func (s *server) login(w http.ResponseWriter, r *http.Request, body []byte) {
 		return
 	}
 	s.fill(r.Context(), a)
-	log.Printf("[stumble] login user=%d version=%s nsa=%t", a.ID, req.Version, id.NSAID != "")
-	writeJSON(w, http.StatusOK, s.userResponse(a, req.Version, req.DeviceId, id))
+	inv := s.rewards.inventory(r.Context(), a.Key)
+	log.Printf("[stumble] login user=%d version=%s nsa=%t skins=%d emotes=%d", a.ID, req.Version, id.NSAID != "", len(inv.Skins), len(inv.Emotes))
+	writeJSON(w, http.StatusOK, s.userResponse(a, req.Version, req.DeviceId, id, inv))
 }
 
 // userResponse is the client's BackendUserResponse: {User, TermsOfServiceAccepted, PhotonJwt,
@@ -78,7 +81,7 @@ type userResponse struct {
 	EquippedCosmetics      any            `json:"EquippedCosmetics"`
 }
 
-func (s *server) userResponse(a *account, version, deviceID string, id identity) userResponse {
+func (s *server) userResponse(a *account, version, deviceID string, id identity, inv cosmeticsInventory) userResponse {
 	photon := s.photonJWT(a, id)
 	// Every field of the client's User, from the type's own shape (user.json): a null nested object
 	// (BattlePass, XpRoad, Settings, ...) throws inside the client's login handling.
@@ -102,13 +105,24 @@ func (s *server) userResponse(a *account, version, deviceID string, id identity)
 		"SecondsSinceCreated":    secondsSince(a.Created),
 		"PhotonJwt":              photon,
 		"NativePlatformName":     "Switch",
+		"Skins":                  inv.Skins,
+		"Footsteps":              inv.Footsteps,
+		"Animations":             inv.Animations,
+		"Emotes":                 inv.Emotes,
 	} {
 		user[k] = v
 	}
-	equipped := user["EquippedCosmetics"]
-	if len(a.Equipped) > 0 {
-		equipped = a.Equipped
-		user["EquippedCosmetics"] = a.Equipped
+	var equipped any
+	if s.rewards != nil && !strings.HasPrefix(a.Key, "device:") {
+		eq := resolveEquipped(a.Equipped, inv)
+		equipped = eq
+		user["EquippedCosmetics"] = eq
+	} else {
+		equipped = user["EquippedCosmetics"]
+		if len(a.Equipped) > 0 {
+			equipped = a.Equipped
+			user["EquippedCosmetics"] = a.Equipped
+		}
 	}
 	return userResponse{
 		User:                   user,
@@ -157,15 +171,125 @@ func (s *server) signJWT(claims map[string]any) string {
 	return msg + "." + enc.EncodeToString(m.Sum(nil))
 }
 
-// equip stores the client's UserEquippedCosmeticsDto and echoes it back.
+// equip validates the client's UserEquippedCosmeticsRequest against Rewards entitlements (when
+// configured), writes changed slots through to Rewards, caches the validated choice in Postgres,
+// and replies with UserEquippedCosmeticsUpdateResponse {EquippedCosmetics, PhotonJwt}.
 func (s *server) equip(w http.ResponseWriter, r *http.Request, body []byte) {
-	a := s.users.byToken(requestIdentity(r).Session)
+	id := requestIdentity(r)
+	a := s.users.byToken(id.Session)
 	if a == nil || !json.Valid(body) {
 		logRequest("api equip (no session)", r, body)
-		writeJSON(w, http.StatusOK, json.RawMessage(body))
+		var eq equippedCosmetics
+		if json.Unmarshal(body, &eq) == nil {
+			writeJSON(w, http.StatusOK, equippedUpdateResponse{EquippedCosmetics: eq})
+			return
+		}
+		writeJSON(w, http.StatusOK, equippedUpdateResponse{EquippedCosmetics: defaultEquipped()})
 		return
 	}
-	s.users.update(a, func(a *account) { a.Equipped = append(json.RawMessage(nil), body...) })
-	w.Header().Set("Content-Type", "application/json")
-	w.Write(body)
+	var req equippedCosmetics
+	if err := json.Unmarshal(body, &req); err != nil {
+		logRequest("api equip (bad json)", r, body)
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid equipped cosmetics"})
+		return
+	}
+	s.fill(r.Context(), a)
+	var eq equippedCosmetics
+	if s.rewards != nil && !strings.HasPrefix(a.Key, "device:") {
+		inv := s.rewards.inventory(r.Context(), a.Key)
+		eq = s.applyEquip(r.Context(), a, req, inv)
+	} else {
+		eq = req
+		if eq.Skin == "" {
+			eq.Skin = defaultSkin
+		}
+		if eq.Color == "" {
+			eq.Color = defaultColor
+		}
+		if eq.Animation == "" {
+			eq.Animation = defaultAnimation
+		}
+		if eq.Footsteps == "" {
+			eq.Footsteps = defaultFootsteps
+		}
+		if eq.Emote1 == "" {
+			eq.Emote1 = defaultEmote1
+		}
+		if eq.Emote2 == "" {
+			eq.Emote2 = defaultEmote2
+		}
+		if eq.Emote3 == "" {
+			eq.Emote3 = defaultEmote3
+		}
+		if eq.Emote4 == "" {
+			eq.Emote4 = defaultEmote4
+		}
+	}
+	raw, _ := json.Marshal(eq)
+	s.users.update(a, func(a *account) { a.Equipped = raw })
+	writeJSON(w, http.StatusOK, equippedUpdateResponse{
+		EquippedCosmetics: eq,
+		PhotonJwt:         s.photonJWT(a, id),
+	})
+}
+
+func (s *server) applyEquip(ctx context.Context, a *account, req equippedCosmetics, inv cosmeticsInventory) equippedCosmetics {
+	prev := resolveEquipped(a.Equipped, inv)
+	next := prev
+	if req.Color != "" {
+		next.Color = req.Color
+	}
+	next.ActionEmote1 = req.ActionEmote1
+	next.ActionEmote2 = req.ActionEmote2
+	next.ActionEmote3 = req.ActionEmote3
+	next.ActionEmote4 = req.ActionEmote4
+
+	type slotCheck struct {
+		slotKey  string
+		slotType string
+		want     string
+		dst      *string
+	}
+	checks := []slotCheck{
+		{"skin", "skin", req.Skin, &next.Skin},
+		{"footsteps", "footsteps", req.Footsteps, &next.Footsteps},
+		{"animation", "animation", req.Animation, &next.Animation},
+		{"emote:1", "emote", req.Emote1, &next.Emote1},
+		{"emote:2", "emote", req.Emote2, &next.Emote2},
+		{"emote:3", "emote", req.Emote3, &next.Emote3},
+		{"emote:4", "emote", req.Emote4, &next.Emote4},
+	}
+	for _, c := range checks {
+		if c.want == "" {
+			continue
+		}
+		if !inv.owns(c.slotType, c.want) {
+			log.Printf("[stumble] equip rejected (not owned): user=%d slot=%s ref=%q", a.ID, c.slotKey, c.want)
+			continue
+		}
+		if c.want == inv.Equipped[c.slotKey] {
+			*c.dst = c.want
+			continue
+		}
+		updated, code, err := s.rewards.equip(ctx, a.Key, c.slotKey, c.want)
+		switch {
+		case err == nil:
+			inv = updated
+			*c.dst = c.want
+		case errors.Is(err, errNotOwned):
+			log.Printf("[stumble] equip rejected by rewards (409): user=%d slot=%s ref=%q", a.ID, c.slotKey, c.want)
+			if len(updated.Skins) > 0 {
+				inv = updated
+			}
+		case errors.Is(err, errFrozen):
+			log.Printf("[stumble] equip rejected by rewards (frozen): user=%d slot=%s", a.ID, c.slotKey)
+			inv = defaultInventory()
+			inv.Frozen = true
+			return validateEquipped(next, inv)
+		default:
+			log.Printf("[stumble] rewards equip write-through failed (code=%d): %v", code, err)
+			*c.dst = c.want
+		}
+	}
+	return validateEquipped(next, inv)
 }

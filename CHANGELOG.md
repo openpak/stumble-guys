@@ -1,5 +1,14 @@
 # Changelog — stumble-guys
 
+## v0.5.0 — 2026-12-02
+
+- **OpenPak Rewards cosmetics adapter (`openpak/prds#141`):**
+  - Added thin Rewards client (`cmd/stumbled/rewards.go`) reading `GET /internal/v1/adapter/inventory` for `game=stumble-guys` by Switch BAAS identity (`REWARDS_EVENTS_URL` / `REWARDS_EVENTS_KEY`, 60 s cache with `ETag` revalidation, 24 h stale outage fallback, starter base defaults always preserved).
+  - Subscribed to `entitlement_changed` (`stumble-guys`), `account_banned`, `account_deleted`, and `link_unlinked` on the existing account-core event stream (`cmd/stumbled/coreprofile.go`) for immediate cache invalidation.
+  - `POST /user/login` populates `User.Skins`, `User.Footsteps`, `User.Animations`, `User.Emotes` from starter base + Rewards entitlements and applies authoritative Rewards equipped slots (auto-resetting revoked/frozen items to starter defaults).
+  - `POST /user-equipped-cosmetics/update` validates every slot against owned + base cosmetics, writes changed slots through to Rewards `PUT /internal/v1/adapter/equipped` (handling 409/403 cleanly), and returns `UserEquippedCosmeticsUpdateResponse` (`{"EquippedCosmetics": ..., "PhotonJwt": ...}`) matching client `CosmeticsService.UpdateUserState`.
+  - Added `tools/catalog/gen_rewards.py` and curated `tools/catalog/stumble-rewards-import.json` (8 starter base items + 30 purely cosmetic unlocks across skins, footsteps, animations, and social emotes, with real Switch icon extraction).
+
 ## v0.4.5 — 2026-12-01
 
 - **Populate `QuantumRuntimeConfig` frame schedule in `shared.json` (`openpak/prds#12`):** `Quantum.GameplaySystem.Update` (`0x045e524c`) increments `RoundTick` starting from `1` and checks exact equality (`==`) against `LevelPickFrame`, `LevelIntroFrame`, `StartTimerFrame`, `GameStartFrame - 3/2/1*fps`, and `GameStartFrame` before firing `EventGameStart`. With all four fields set to `0`, `EventGameStart` never fired and `SimulationStarter` stayed on `"Next up..."` until timeout despite healthy 30 fps Quantum lockstep ticks. Set to `15 / 60 / 120 / 210` (0.5 s / 2 s / 4 s / 7 s at 30 fps).
