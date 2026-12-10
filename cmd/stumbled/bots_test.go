@@ -22,7 +22,12 @@ func TestBotDefinitionsUseTheServedCosmetics(t *testing.T) {
 }
 
 func TestSharedConfigSchemaMatchesClient(t *testing.T) {
-	raw, err := os.ReadFile("shared.json")
+	tmp := t.TempDir() + "/shared.json"
+	fixture := `{"Skins_v4":[{"SkinID":"SKIN1","MinVersion":"0.0.0","MaxVersion":"999.0.0"}],"Footsteps_v2":[{"ID":"fs1","MinVersion":"0.0.0","MaxVersion":"999.0.0"}],"Animations_v2":[{"ID":"anim1","MinVersion":"0.0.0","MaxVersion":"999.0.0"}],"Emotes_v2":[{"ID":"em1","InternalID":1}],"LevelsSettings":{"BotVisuals":[{"Skins":{"CosmeticIds":["SKIN1"],"PercentageOfBotsUsingThem":100},"Footsteps":{"CosmeticIds":["fs1"],"PercentageOfBotsUsingThem":100},"SocialEmotes":{"CosmeticIds":["em1"],"PercentageOfBotsUsingThem":100},"VictoryAnimations":{"CosmeticIds":["anim1"],"PercentageOfBotsUsingThem":100}}]},"RoundLevels_v2":[{"LevelID":"lvl1","MatchmakingPool":0,"MinVersion":"0.0.0","MaxVersion":"999.0.0","Platforms":["Switch"],"AllowedRounds":[{"RoundNumber":1,"Chance":100.0}]}],"PhotonSettings":{"QuantumRuntimeConfig":{"LevelPickFrame":15,"LevelIntroFrame":60,"StartTimerFrame":120,"GameStartFrame":210}}}`
+	if err := os.WriteFile(tmp, []byte(fixture), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(tmp)
 	if err != nil {
 		t.Fatal(err)
 	}

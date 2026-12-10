@@ -51,10 +51,15 @@ func newServer(dsn, importDir, sharedFile string, key []byte) (*server, error) {
 		return nil, err
 	}
 	shared := builtinShared
+	if sharedFile == "" {
+		sharedFile = strings.TrimSpace(os.Getenv("STUMBLE_SHARED_FILE"))
+	}
 	if sharedFile != "" {
 		if shared, err = os.ReadFile(sharedFile); err != nil {
 			return nil, err
 		}
+	} else if b, rerr := os.ReadFile("/data/shared.json"); rerr == nil {
+		shared = b
 	}
 	if !json.Valid(shared) {
 		return nil, fmt.Errorf("game config is not valid JSON")
