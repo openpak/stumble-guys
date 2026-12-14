@@ -1,5 +1,9 @@
 # Changelog — stumble-guys
 
+## v0.6.1 — 2026-12-14
+
+- Handle termination during service restarts. Allow active requests up to six seconds to finish. Long-lived connections can close at the deadline.
+
 ## v0.5.1 — 2026-12-02
 
 - **Fix account-core event stream head discovery (`openpak/prds#141`):** `coreprofile.go` previously seeded `SubscribeAccountEvents` via `PollEvents(SinceVersion: 1<<62)`, which the account core clamps to `MaxVersion = max(MaxVersion, sinceVersion)`, preventing any `entitlement_changed` / `profile_updated` events from ever arriving. Walk `PollEvents` from `0` to the true high-water mark once at startup and preserve `since` across reconnects.

@@ -11,7 +11,6 @@
 package main
 
 import (
-	"context"
 	"flag"
 	"io"
 	"log"
@@ -29,6 +28,8 @@ var (
 )
 
 func main() {
+	listeners := newHTTPGroup()
+	defer listeners.stop()
 	flag.Parse()
 	s, err := newServer(dbFromEnv(*dbURL), *dataDir, *sharedFile, keyFromEnv(*jwtKey))
 	if err != nil {
@@ -43,17 +44,18 @@ func main() {
 	var follower *grpcProfiles
 	s.profiles, follower = newProfilesFromEnv()
 	if follower != nil {
-		go follower.follow(context.Background(), s.profiles, s.rewards)
+		go follower.follow(listeners.ctx, s.profiles, s.rewards)
 	}
-	go func() {
+	{
 		h := http.NewServeMux()
 		h.HandleFunc("/internal/accounts/", eraseHandler("stumble-guys", s.erase))
 		h.HandleFunc("/health", func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, "ok\n") })
 		log.Printf("[stumble] health on %s", *healthAddr)
-		log.Fatal(http.ListenAndServe(*healthAddr, h))
-	}()
+		listeners.listen(&http.Server{Addr: *healthAddr, Handler: h})
+	}
 	log.Printf("[stumble] serving HTTP on %s", *addr)
-	log.Fatal(http.ListenAndServe(*addr, s))
+	listeners.listen(&http.Server{Addr: *addr, Handler: s})
+	listeners.wait()
 }
 
 func dbFromEnv(flagValue string) string {

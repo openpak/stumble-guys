@@ -39,3 +39,9 @@ partly bots. A 3-minute session cannot be proven from matchmaking alone. Any
 `DELETE /internal/accounts/{account_id}/data` on the health listener (`http://openpak-stumble-guys:23552`, not routed by Traefik), header `Authorization: Bearer <ACCOUNT_ERASE_KEY>`; key unset answers 503. Needs `ACCOUNT_GRPC_ADDR` + `ACCOUNT_INTERNAL_KEY` (read-only core link lookup; the account key is the NSA id token's `sub`, the BAAS user id). Answers `{"service":"stumble-guys","rows":N}`.
 
 Erased: `stumble_accounts` rows of the account, `stumble_collector` bodies containing its Stumble id, and in memory the matchmaker tickets and queued requests carrying its numeric user id. Kept: other collector bodies (unattributed client analytics); `device:<id>` accounts (no OpenPak link exists to find them by).
+
+## Process termination
+
+Send `SIGTERM` or `SIGINT` and allow at least ten seconds before forcing a stop.
+Allow active requests up to six seconds to finish. Long-lived connections can close at the deadline.
+Check the service logs before retrying interrupted writes.
