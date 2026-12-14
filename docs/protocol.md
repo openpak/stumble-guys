@@ -106,3 +106,15 @@ Scopely or Exit Games was seen. The hosts and client version come from the live 
 settings asset in the Switch RomFS; header names, login fields, routes, matchmaking types and
 status values from the Switch executable and its IL2CPP metadata; Quantum event codes, message
 ids, field order and bit stream layout from the client's send/receive and Serialize code.
+
+## Rewards balance at login
+
+The server asks nx-baas to verify the complete NSA ID token and checks its
+owner against the login subject. With a matching owner and linked Rewards
+account it revalidates the inventory even inside the usual 60-second cache
+window. User.Balances includes one entry named `coins` with the current
+point amount, limited to a nonnegative signed 32-bit integer. A stale
+inventory can still supply skins but cannot supply a balance.
+
+Checkout remains on the OpenPak website. The Switch receipt and pending
+purchase routes do not spend points or grant rewards.

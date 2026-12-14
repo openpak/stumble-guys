@@ -36,6 +36,7 @@ func main() {
 	}
 	s.links = newLinksFromEnv()
 	s.rewards = newRewardsInventory()
+	s.nxURL, s.nxKey = os.Getenv("NX_INTERNAL_URL"), os.Getenv("NX_INTERNAL_KEY")
 	if s.rewards != nil {
 		log.Printf("[stumble] rewards cosmetics enabled (%s)", s.rewards.base)
 	}

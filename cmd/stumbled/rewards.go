@@ -86,16 +86,17 @@ func defaultEquipped() equippedCosmetics {
 
 // cosmeticsInventory is the player's effective Stumble Guys inventory (starter base + Rewards owned).
 type cosmeticsInventory struct {
-	Account    string
-	Balance    int64
-	Rev        int64
-	Frozen     bool
-	ETag       string
-	Skins      []string
-	Footsteps  []string
-	Animations []string
-	Emotes     []string
-	Equipped   map[string]string
+	walletFresh bool
+	Account     string
+	Balance     int64
+	Rev         int64
+	Frozen      bool
+	ETag        string
+	Skins       []string
+	Footsteps   []string
+	Animations  []string
+	Emotes      []string
+	Equipped    map[string]string
 }
 
 func defaultInventory() cosmeticsInventory {
@@ -389,6 +390,10 @@ func readSecretFile(path string) string {
 // Uses a 60 s cache with ETag revalidation and falls back to stale cache (up to 24 h) or the
 // starter base set if Rewards is unreachable.
 func (r *rewardsInventory) inventory(ctx context.Context, baas string) cosmeticsInventory {
+	return r.lookup(ctx, baas, false)
+}
+
+func (r *rewardsInventory) lookup(ctx context.Context, baas string, refresh bool) cosmeticsInventory {
 	if r == nil {
 		return defaultInventory()
 	}
@@ -400,7 +405,7 @@ func (r *rewardsInventory) inventory(ctx context.Context, baas string) cosmetics
 	e, ok := r.by[subj]
 	r.mu.Unlock()
 	now := r.now()
-	if ok && now.Before(e.fresh) {
+	if !refresh && ok && now.Before(e.fresh) {
 		return e.inv.clone()
 	}
 	var etag string
@@ -411,13 +416,17 @@ func (r *rewardsInventory) inventory(ctx context.Context, baas string) cosmetics
 	if err != nil {
 		log.Printf("[stumble] rewards inventory: %v", err)
 		if ok && now.Before(e.stale) {
-			return e.inv.clone()
+			stale := e.inv.clone()
+			stale.Balance = 0
+			stale.walletFresh = false
+			return stale
 		}
 		return defaultInventory()
 	}
 	if notModified && ok {
 		inv = e.inv
 	}
+	inv.walletFresh = true
 	r.mu.Lock()
 	if len(r.by) > 20000 {
 		r.by = map[string]invCacheEntry{}

@@ -22,14 +22,15 @@ import (
 var builtinShared []byte
 
 type server struct {
-	users     *store
-	shared    json.RawMessage
-	sharedTag string
-	key       []byte
-	mm        *matchmaker
-	links     switchLinks       // account core, read-only (erasure); nil when not configured
-	profiles  *profileCache     // account core: name and country of the linked account; nil when not configured
-	rewards   *rewardsInventory // OpenPak Rewards: owned and equipped game cosmetics; nil when not configured
+	nxURL, nxKey string
+	users        *store
+	shared       json.RawMessage
+	sharedTag    string
+	key          []byte
+	mm           *matchmaker
+	links        switchLinks       // account core, read-only (erasure); nil when not configured
+	profiles     *profileCache     // account core: name and country of the linked account; nil when not configured
+	rewards      *rewardsInventory // OpenPak Rewards: owned and equipped game cosmetics; nil when not configured
 }
 
 func keyFromEnv(flagValue string) []byte {

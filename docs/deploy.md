@@ -25,6 +25,7 @@ routed by `Host`. Unknown routes are logged with their body and answered `{}`.
 | `-jwt-key` / `STUMBLE_JWT_KEY` | HMAC key for the Photon and matchmaking tokens |
 | `REWARDS_EVENTS_URL` / `STUMBLE_REWARDS_URL` | OpenPak Rewards base URL (e.g. `http://openpak-rewards:20180`); enables Rewards-backed cosmetics |
 | `REWARDS_EVENTS_KEY[_FILE]` / `STUMBLE_REWARDS_KEY[_FILE]` | Rewards internal/events key (`X-Internal-Key`) for `/internal/v1/adapter/inventory` and `/internal/v1/adapter/equipped` |
+| `NX_INTERNAL_URL` and `NX_INTERNAL_KEY` | Internal nx-baas origin and identity key. Required to display the linked Rewards balance at login. |
 
 ## Rewards session events
 

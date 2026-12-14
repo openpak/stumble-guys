@@ -62,9 +62,14 @@ func (s *server) login(w http.ResponseWriter, r *http.Request, body []byte) {
 		return
 	}
 	s.fill(r.Context(), a)
-	inv := s.rewards.inventory(r.Context(), a.Key)
+	verified := s.walletOwner(r, id.NSAID)
+	inv := s.rewards.lookup(r.Context(), a.Key, verified)
 	log.Printf("[stumble] login user=%d version=%s nsa=%t skins=%d emotes=%d", a.ID, req.Version, id.NSAID != "", len(inv.Skins), len(inv.Emotes))
-	writeJSON(w, http.StatusOK, s.userResponse(a, req.Version, req.DeviceId, id, inv))
+	out := s.userResponse(a, req.Version, req.DeviceId, id, inv)
+	if verified && inv.walletFresh && inv.Account != "" {
+		out.User["Balances"] = []coinBalance{{Name: "coins", Amount: walletAmount(inv.Balance)}}
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 // userResponse is the client's BackendUserResponse: {User, TermsOfServiceAccepted, PhotonJwt,
