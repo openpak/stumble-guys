@@ -20,13 +20,9 @@ func TestShopDocument(t *testing.T) {
 	data, err := shopDocument(base, emit.Snapshot{Account: "owner", Items: []emit.Ref{item, owned, {Slot: "unknown", GameRef: "x", Price: 2}}})
 	var doc struct {
 		RoundRewards []int
-		OneStopShop  struct {
-			Catalogs []int
-			Offers   []struct {
-				Name, PurchasableItem string
-				Platforms             []int
-			}
-			ShopSections []struct{ OffersLayout []struct{ OfferId string } }
+		OneStopShop  struct{ Catalogs, Offers, ShopSections []int }
+		ShopDef      struct {
+			Offers []struct{ Category, PurchasableItem string } `json:"Offers_v2"`
 		}
 		PurchasableItems []struct {
 			Name   string
@@ -41,8 +37,11 @@ func TestShopDocument(t *testing.T) {
 	}
 	p := doc.PurchasableItems[0]
 	shop := doc.OneStopShop
-	if len(shop.Catalogs) != 1 || len(shop.Offers) != 1 || shop.Offers[0].Name != p.Name || shop.Offers[0].PurchasableItem != p.Name || shop.Offers[0].Platforms[0] != 8 || shop.ShopSections[0].OffersLayout[0].OfferId != p.Name {
+	if len(shop.Catalogs) != 1 || len(shop.Offers) != 0 || len(shop.ShopSections) != 0 {
 		t.Fatal(shop)
+	}
+	if len(doc.ShopDef.Offers) != 1 || doc.ShopDef.Offers[0].Category != "OFFERS" || doc.ShopDef.Offers[0].PurchasableItem != p.Name {
+		t.Fatal(doc.ShopDef)
 	}
 	if p.Name != offerID("owner", item) || p.Name == offerID("other", item) || len(p.Prices) != 1 || p.Prices[0].Amount != 30 || p.Prices[0].Currency != "dust" {
 		t.Fatal(p)
@@ -107,6 +106,12 @@ func TestShopCheckout(t *testing.T) {
 	}
 	call(buy, a.Token, code, 403)
 	s.shopMode = "live"
+	s.shopItem = "SKIN14"
+	if strings.Contains(call("/user/config", a.Token, "", 200), code) {
+		t.Fatal("unlisted offer")
+	}
+	call(buy, a.Token, code, 409)
+	s.shopItem = "SKIN6"
 	call(buy, "wrong", code, 403)
 	call(buy, a.Token, "unknown", 400)
 	item.Price = 31

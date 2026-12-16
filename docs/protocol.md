@@ -125,7 +125,7 @@ The Switch client refreshes its economy at `/user/refresheconomy` when
 entering the Shop. This returns the linked inventory and token balance after
 checking the game session and NSA token. Gems remain separate. The optional
 catalogue adds cosmetic offers to `/user/config` with private cache headers.
-Both ShopDef and OneStopShop link to the same Switch products and quotes.
+Switch reads ShopDef.Offers_v2 with the text category OFFERS. Leave OneStopShop and category lists unchanged.
 An offer ID covers its owner, slot, item and quoted price. The experimental
 `POST /economy/purchaseV2` handler checks the current catalogue and sends
 the same ID and price to Rewards on retry. Owned cosmetics incur no debit.

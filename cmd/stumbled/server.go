@@ -24,6 +24,7 @@ var builtinShared []byte
 type server struct {
 	shopMode     string
 	shopPlayer   string
+	shopItem     string
 	nxURL, nxKey string
 	users        *store
 	shared       json.RawMessage

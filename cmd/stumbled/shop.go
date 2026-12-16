@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"slices"
 	"strings"
 
 	emit "github.com/openpak/rewards-emit"
@@ -14,9 +15,9 @@ import (
 
 const (
 	walletCurrency = "dust"
-	switchPlatform = 8
-	offerStart     = "2020-01-01T00:00:00Z"
-	offerEnd       = "2099-01-01T00:00:00Z"
+
+	offerStart = "2020-01-01T00:00:00Z"
+	offerEnd   = "2037-01-01T00:00:00Z"
 )
 
 func (s *server) shopUser(r *http.Request, id identity) *account {
@@ -61,45 +62,53 @@ func shopDocument(base []byte, snap emit.Snapshot) ([]byte, error) {
 	if err := json.Unmarshal(doc["ShopDef"], &shop); err != nil || shop == nil {
 		return nil, errors.New("missing ShopDef")
 	}
-	var products, offers, categories []fields
-	for key, dst := range map[string]*[]fields{"PurchasableItems": &products, "Offers_v2": &offers, "Categories": &categories} {
-		raw := shop[key]
-		if key == "PurchasableItems" {
-			raw = doc[key]
-		}
-		if len(raw) > 0 {
-			if err := json.Unmarshal(raw, dst); err != nil {
+	// Switch 0.82 reads SharedShopTimedItem.Category as a string and
+	// builds its own categories. Keep unrelated layouts and products intact.
+	var products, offers []json.RawMessage
+	for _, part := range []struct {
+		raw  json.RawMessage
+		list *[]json.RawMessage
+	}{
+		{doc["PurchasableItems"], &products}, {shop["Offers_v2"], &offers},
+	} {
+		if len(part.raw) > 0 {
+			if err := json.Unmarshal(part.raw, part.list); err != nil {
 				return nil, err
 			}
 		}
 	}
-	var ids []string
+	start := len(offers)
 	for _, it := range snap.Items {
 		if !eligible(it) || it.Owned {
 			continue
 		}
 		id := offerID(snap.Account, it)
-		ids = append(ids, id)
-		products = append(products, fields{"Name": id, "Source": 1, "VisualId": it.GameRef, "AnalyticsPrices": []any{},
-			"Prices":  []fields{{"Currency": walletCurrency, "Amount": it.Price, "Type": "CURRENCY"}},
-			"Rewards": []fields{{"Type": strings.ToUpper(it.Slot), "TypeInfo": it.GameRef, "Min": 1, "Max": 1, "Chance": 1}}})
-		offers = append(offers, fields{"StartDateTime": offerStart, "EndDateTime": offerEnd, "PurchasableItem": id, "Header": it.GameRef, "Description": "OpenPak Rewards", "Category": 2, "Priority": len(ids), "Platforms": []int{switchPlatform}, "IsOneTimeOffer": true, "MaxBuyCount": 1, "BackgroundColor": "#2573BB"})
-	}
-	if len(ids) == 0 {
-		return base, nil
-	}
-	categories = append(categories, fields{"Header": "OpenPak Rewards", "Items": ids, "Offers": offers[len(offers)-len(ids):], "UseGrid": true})
-	shop["Categories"], _ = json.Marshal(categories)
-	shop["Offers_v2"], _ = json.Marshal(offers)
-	doc["ShopDef"], _ = json.Marshal(shop)
-	doc["PurchasableItems"], _ = json.Marshal(products)
-	if raw := doc["OneStopShop"]; len(raw) != 0 {
-		updated, err := oneStopShop(raw, ids)
+		product, err := json.Marshal(fields{
+			"Name": id, "VisualId": it.GameRef,
+			"prices":  []fields{{"currency": walletCurrency, "amount": it.Price, "type": "currency"}},
+			"rewards": []fields{{"type": strings.ToUpper(it.Slot), "typeInfo": it.GameRef, "min": 1, "chance": 1}},
+		})
 		if err != nil {
 			return nil, err
 		}
-		doc["OneStopShop"] = updated
+		offer, err := json.Marshal(fields{
+			"StartDateTime": offerStart, "EndDateTime": offerEnd, "PurchasableItem": id,
+			"Header": it.GameRef, "Description": "OpenPak Rewards", "Category": "OFFERS",
+			"Priority": len(offers) + 1, "Platforms": []string{"Switch"}, "Version": "0.1",
+			"IsOneTimeOffer": true, "MaxBuyCount": 1, "BackgroundColor": "#2573BB",
+		})
+		if err != nil {
+			return nil, err
+		}
+		products = append(products, product)
+		offers = append(offers, offer)
 	}
+	if len(offers) == start {
+		return base, nil
+	}
+	shop["Offers_v2"], _ = json.Marshal(offers)
+	doc["ShopDef"], _ = json.Marshal(shop)
+	doc["PurchasableItems"], _ = json.Marshal(products)
 	return json.Marshal(doc)
 }
 
@@ -115,6 +124,9 @@ func (s *server) shopConfig(w http.ResponseWriter, r *http.Request, id identity)
 	snap, err := s.pointsWallet().Offers(r.Context(), a.Key)
 	if err != nil || snap.Account == "" {
 		return false
+	}
+	if s.shopItem != "" {
+		snap.Items = slices.DeleteFunc(snap.Items, func(it emit.Ref) bool { return it.GameRef != s.shopItem })
 	}
 	body, err := shopDocument(s.shared, snap)
 	if err != nil {
@@ -157,7 +169,7 @@ func (s *server) economy(w http.ResponseWriter, r *http.Request, id identity, bo
 		}
 		var item emit.Ref
 		for _, it := range snap.Items {
-			if eligible(it) && offerID(snap.Account, it) == req.ItemId {
+			if (s.shopItem == "" || it.GameRef == s.shopItem) && eligible(it) && offerID(snap.Account, it) == req.ItemId {
 				item = it
 				break
 			}
@@ -193,35 +205,4 @@ func (s *server) economy(w http.ResponseWriter, r *http.Request, id identity, bo
 	out := s.userResponse(a, "", "", id, inv)
 	out.User["Balances"] = []tokenBalance{{Name: walletCurrency, Amount: walletAmount(inv.Balance)}}
 	writeJSON(w, 200, out)
-}
-
-// OneStopShop resolves a section through its layout, offer and product.
-// Both shop views refer to the same owner-bound product and quote.
-func oneStopShop(raw json.RawMessage, ids []string) ([]byte, error) {
-	var shop map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &shop); err != nil || shop == nil {
-		return nil, errors.New("invalid OneStopShop")
-	}
-	var sections, offers []json.RawMessage
-	if json.Unmarshal(shop["ShopSections"], &sections) != nil || json.Unmarshal(shop["Offers"], &offers) != nil {
-		return nil, errors.New("invalid shop layout")
-	}
-	var layout []fields
-	for i, id := range ids {
-		layout = append(layout, fields{"OfferId": id, "Priority": i + 1, "CellType": 2})
-		entry, _ := json.Marshal(fields{
-			"Name": id, "PurchasableItem": id, "OfferType": 1, "MaxBuyCount": 1,
-			"StartDateTime": offerStart, "EndDateTime": offerEnd, "Platforms": []int{switchPlatform},
-			"StaticOfferData": fields{"Priority": i + 1, "Image": ""},
-		})
-		offers = append(offers, entry)
-	}
-	section, _ := json.Marshal(fields{
-		"SectionID": "openpak_rewards", "SectionName": "OpenPak Rewards", "SectionType": 3, "Priority": 1,
-		"StartTime": offerStart, "EndTime": offerEnd, "Platforms": []int{switchPlatform},
-		"OffersLayout": layout, "Subsections": []any{}, "ExtrasIds": []string{},
-	})
-	shop["ShopSections"], _ = json.Marshal(append(sections, section))
-	shop["Offers"], _ = json.Marshal(offers)
-	return json.Marshal(shop)
 }

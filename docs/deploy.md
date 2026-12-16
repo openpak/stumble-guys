@@ -51,6 +51,7 @@ Check the service logs before retrying interrupted writes.
 Leave `STUMBLE_POINTS_SHOP` unset for website checkout. Set it to
 `preview` to test the native catalogue with spending disabled. Restrict
 offers to one numeric Stumble player ID with `STUMBLE_SHOP_PLAYER`.
+Use `STUMBLE_SHOP_ITEM` to restrict listing and checkout to one game reference, such as `SKIN6`. Leave it unset for all eligible offers.
 Use `live` only for isolated checkout tests against a test ledger until
 the native purchase and inventory flow is verified. The session, nx-baas
 and Rewards must all be available. Unset the mode and restart to disable
