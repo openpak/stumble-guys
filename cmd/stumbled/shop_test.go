@@ -16,10 +16,18 @@ func TestShopDocument(t *testing.T) {
 	item := emit.Ref{Slot: "skin", GameRef: "SKIN6", Price: 30}
 	owned := item
 	owned.Owned = true
-	base := []byte(`{"RoundRewards":[1],"ShopDef":{"Offers_v2":[],"Categories":[]},"PurchasableItems":[]}`)
+	base := []byte(`{"OneStopShop":{"ShopSections":[],"Offers":[],"Catalogs":[1]},"RoundRewards":[1],"ShopDef":{"Offers_v2":[],"Categories":[]},"PurchasableItems":[]}`)
 	data, err := shopDocument(base, emit.Snapshot{Account: "owner", Items: []emit.Ref{item, owned, {Slot: "unknown", GameRef: "x", Price: 2}}})
 	var doc struct {
-		RoundRewards     []int
+		RoundRewards []int
+		OneStopShop  struct {
+			Catalogs []int
+			Offers   []struct {
+				Name, PurchasableItem string
+				Platforms             []int
+			}
+			ShopSections []struct{ OffersLayout []struct{ OfferId string } }
+		}
 		PurchasableItems []struct {
 			Name   string
 			Prices []struct {
@@ -32,7 +40,11 @@ func TestShopDocument(t *testing.T) {
 		t.Fatal(err, string(data))
 	}
 	p := doc.PurchasableItems[0]
-	if p.Name != offerID("owner", item) || p.Name == offerID("other", item) || len(p.Prices) != 1 || p.Prices[0].Amount != 30 || p.Prices[0].Currency != "tokens" {
+	shop := doc.OneStopShop
+	if len(shop.Catalogs) != 1 || len(shop.Offers) != 1 || shop.Offers[0].Name != p.Name || shop.Offers[0].PurchasableItem != p.Name || shop.Offers[0].Platforms[0] != 8 || shop.ShopSections[0].OffersLayout[0].OfferId != p.Name {
+		t.Fatal(shop)
+	}
+	if p.Name != offerID("owner", item) || p.Name == offerID("other", item) || len(p.Prices) != 1 || p.Prices[0].Amount != 30 || p.Prices[0].Currency != "dust" {
 		t.Fatal(p)
 	}
 }

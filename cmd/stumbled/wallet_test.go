@@ -63,7 +63,7 @@ func TestVerifiedTokenLogin(t *testing.T) {
 			}
 			return
 		}
-		if len(b) != 1 || b[0].Name != "tokens" || int(b[0].Amount) != want {
+		if len(b) != 1 || b[0].Name != "dust" || int(b[0].Amount) != want {
 			t.Fatalf("balances %+v, want %d", b, want)
 		}
 	}
