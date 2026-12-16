@@ -65,10 +65,7 @@ func (s *server) login(w http.ResponseWriter, r *http.Request, body []byte) {
 	verified := s.walletOwner(r, id.NSAID)
 	inv := s.rewards.lookup(r.Context(), a.Key, verified)
 	log.Printf("[stumble] login user=%d version=%s nsa=%t skins=%d emotes=%d", a.ID, req.Version, id.NSAID != "", len(inv.Skins), len(inv.Emotes))
-	out := s.userResponse(a, req.Version, req.DeviceId, id, inv)
-	if verified && inv.walletFresh && inv.Account != "" {
-		out.User["Balances"] = []tokenBalance{{Name: walletCurrency, Amount: walletAmount(inv.Balance)}}
-	}
+	out := s.userResponse(a, req.Version, req.DeviceId, id, inv, verified)
 	writeJSON(w, http.StatusOK, out)
 }
 
@@ -86,12 +83,18 @@ type userResponse struct {
 	EquippedCosmetics      any            `json:"EquippedCosmetics"`
 }
 
-func (s *server) userResponse(a *account, version, deviceID string, id identity, inv cosmeticsInventory) userResponse {
+func (s *server) userResponse(a *account, version, deviceID string, id identity, inv cosmeticsInventory, walletVerified bool) userResponse {
 	photon := s.photonJWT(a, id)
 	// Every field of the client's User, from the type's own shape (user.json): a null nested object
 	// (BattlePass, XpRoad, Settings, ...) throws inside the client's login handling.
 	var user map[string]any
 	json.Unmarshal(userTemplate, &user)
+	// Switch reads both Lucky Wheel balances during shop startup even when no spins are available.
+	balances := []tokenBalance{{Name: "default_free_spins"}, {Name: "default_free_ad_spins"}}
+	if walletVerified && inv.walletFresh && inv.Account != "" {
+		balances = append(balances, tokenBalance{Name: walletCurrency, Amount: walletAmount(inv.Balance)})
+	}
+	user["Balances"] = balances
 	for k, v := range map[string]any{
 		"Id":                     a.ID,
 		"StumbleId":              a.StumbleID,

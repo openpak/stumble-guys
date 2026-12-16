@@ -25,6 +25,11 @@ balances, cosmetics, inventory, battle pass...).
 `GET /user/config` returns the game config (levels, round levels, matchmaking pools, cosmetics,
 shop, Photon settings including the AppId mapping and regions).
 
+Login, checkout and economy refresh always include `default_free_spins` and
+`default_free_ad_spins` in `User.Balances`. The Switch shop reads both during
+startup. Both amounts and regeneration rates stay at zero. Only a verified
+wallet with a fresh linked Rewards balance adds `dust` (Stumble Tokens).
+
 ## Cosmetics and Rewards
 
 - `User.Skins`, `User.Footsteps`, `User.Animations`, and `User.Emotes` are plain `List<string>`

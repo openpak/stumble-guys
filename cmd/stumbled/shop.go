@@ -265,8 +265,7 @@ func (s *server) economy(w http.ResponseWriter, r *http.Request, id identity, bo
 		return
 	}
 	s.fill(r.Context(), a)
-	out := s.userResponse(a, "", "", id, inv)
-	out.User["Balances"] = []tokenBalance{{Name: walletCurrency, Amount: walletAmount(inv.Balance)}}
+	out := s.userResponse(a, "", "", id, inv, true)
 	if purchased.GameRef != "" {
 		// The purchase ceremony reads User.Rewards. The inventory lists
 		// establish ownership, but do not populate the reward presentation.

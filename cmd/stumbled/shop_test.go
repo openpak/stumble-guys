@@ -137,7 +137,8 @@ func TestShopCheckout(t *testing.T) {
 		got := call(route, a.Token, offer, 200)
 		var result struct {
 			User struct {
-				Rewards []struct {
+				Balances []tokenBalance
+				Rewards  []struct {
 					Type, Amount, SourceType int
 					TypeInfo                 string
 				}
@@ -146,6 +147,7 @@ func TestShopCheckout(t *testing.T) {
 		if err := json.Unmarshal([]byte(got), &result); err != nil {
 			t.Fatal(err)
 		}
+		checkBalances(t, result.User.Balances, 99)
 		rewards := result.User.Rewards
 		if route == buy {
 			if len(rewards) != 1 || rewards[0].Type != 1 || rewards[0].TypeInfo != "SKIN6" || rewards[0].Amount != 1 || rewards[0].SourceType != 7 {

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -56,16 +57,7 @@ func TestVerifiedTokenLogin(t *testing.T) {
 		if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &out) != nil {
 			t.Fatal(rec.Code)
 		}
-		b := out.User.Balances
-		if want < 0 {
-			if len(b) != 0 {
-				t.Fatal("unverified or stale balance disclosed")
-			}
-			return
-		}
-		if len(b) != 1 || b[0].Name != "dust" || int(b[0].Amount) != want {
-			t.Fatalf("balances %+v, want %d", b, want)
-		}
+		checkBalances(t, out.User.Balances, want)
 	}
 	login(129)
 	points = 49
@@ -77,4 +69,20 @@ func TestVerifiedTokenLogin(t *testing.T) {
 	login(-1)
 	s.nxKey = ""
 	login(-1)
+}
+
+func checkBalances(t *testing.T, got []tokenBalance, points int) {
+	t.Helper()
+	want := []tokenBalance{{Name: "default_free_spins"}, {Name: "default_free_ad_spins"}}
+	if points >= 0 {
+		want = append(want, tokenBalance{Name: "dust", Amount: int32(points)})
+	}
+	if len(got) != len(want) {
+		t.Fatalf("balances %+v, want %+v", got, want)
+	}
+	for _, b := range want {
+		if !slices.Contains(got, b) {
+			t.Fatalf("missing %+v in %+v", b, got)
+		}
+	}
 }

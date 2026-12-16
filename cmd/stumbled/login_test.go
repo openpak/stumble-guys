@@ -14,13 +14,20 @@ func TestLoginResponseStartsWithUser(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := httptest.NewRequest("POST", "/user/login", strings.NewReader(`{"DeviceId":"d","Version":"0.82"}`))
+	req := httptest.NewRequest("POST", "/user/login", strings.NewReader(`{"DeviceId":"d","Version":"0.81.0.21"}`))
 	req.Host = "api.stumbleguys.com"
 	rec := httptest.NewRecorder()
 	s.ServeHTTP(rec, req)
 	if rec.Code != 200 || !strings.HasPrefix(rec.Body.String(), `{"User":`) {
 		t.Fatalf("code %d body %.80s", rec.Code, rec.Body.String())
 	}
+	var out struct {
+		User struct{ Balances []tokenBalance }
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	checkBalances(t, out.User.Balances, -1)
 	for _, k := range []string{`"BattlePass":{`, `"PhotonJwt":"ey`, `"StumbleId":"`} {
 		if !strings.Contains(rec.Body.String(), k) {
 			t.Errorf("missing %s", k)

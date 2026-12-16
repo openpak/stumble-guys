@@ -147,7 +147,7 @@ func TestUserResponseMergesInventoryAndResetsRevokedEquip(t *testing.T) {
 		Equipped: map[string]string{"skin": "SKIN21"},
 	}, "")
 
-	resp := s.userResponse(a, "0.81.0.21", "dev1", identity{NSAID: "baas-1"}, inv)
+	resp := s.userResponse(a, "0.81.0.21", "dev1", identity{NSAID: "baas-1"}, inv, false)
 	skins, _ := resp.User["Skins"].([]string)
 	if !slices.Contains(skins, "SKIN1") || !slices.Contains(skins, "SKIN21") || slices.Contains(skins, "SKIN55") {
 		t.Fatalf("User.Skins = %v", skins)
