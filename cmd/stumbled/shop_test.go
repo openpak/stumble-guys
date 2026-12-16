@@ -123,6 +123,25 @@ func TestShopCheckout(t *testing.T) {
 			offer = ""
 		}
 		got := call(route, a.Token, offer, 200)
+		var result struct {
+			User struct {
+				Rewards []struct {
+					Type, Amount, SourceType int
+					TypeInfo                 string
+				}
+			}
+		}
+		if err := json.Unmarshal([]byte(got), &result); err != nil {
+			t.Fatal(err)
+		}
+		rewards := result.User.Rewards
+		if route == buy {
+			if len(rewards) != 1 || rewards[0].Type != 1 || rewards[0].TypeInfo != "SKIN6" || rewards[0].Amount != 1 || rewards[0].SourceType != 7 {
+				t.Fatal(rewards)
+			}
+		} else if len(rewards) > 0 {
+			t.Fatal("refresh replayed purchase")
+		}
 		if !strings.Contains(got, "SKIN6") || !strings.Contains(got, `"Amount":99`) {
 			t.Fatal("missing grant or updated balance")
 		}

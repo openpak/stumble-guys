@@ -42,10 +42,11 @@ func offerID(owner string, it emit.Ref) string {
 	return fmt.Sprintf("op_%x", h[:16])
 }
 
+// Switch 0.82 BackendReward.RewardType values.
+var rewardTypes = map[string]int{"skin": 1, "animation": 2, "emote": 3, "footsteps": 4}
+
 func eligible(it emit.Ref) bool {
-	switch it.Slot {
-	case "skin", "footsteps", "animation", "emote":
-	default:
+	if rewardTypes[it.Slot] == 0 {
 		return false
 	}
 	return it.Price > 0 && it.Price <= math.MaxInt32 && it.GameRef != ""
@@ -194,6 +195,7 @@ func (s *server) economy(w http.ResponseWriter, r *http.Request, id identity, bo
 		fail(403, "unverified")
 		return
 	}
+	var purchased emit.Ref
 	if body != nil {
 		var req struct{ ItemId string }
 		if json.Unmarshal(body, &req) != nil || !strings.HasPrefix(req.ItemId, "op_") {
@@ -233,6 +235,7 @@ func (s *server) economy(w http.ResponseWriter, r *http.Request, id identity, bo
 				return
 			}
 		}
+		purchased = item
 		s.rewards.dropSubject(a.Key)
 	}
 	inv := s.rewards.lookup(r.Context(), a.Key, true)
@@ -243,5 +246,13 @@ func (s *server) economy(w http.ResponseWriter, r *http.Request, id identity, bo
 	s.fill(r.Context(), a)
 	out := s.userResponse(a, "", "", id, inv)
 	out.User["Balances"] = []tokenBalance{{Name: walletCurrency, Amount: walletAmount(inv.Balance)}}
+	if purchased.GameRef != "" {
+		// The purchase ceremony reads User.Rewards. The inventory lists
+		// establish ownership, but do not populate the reward presentation.
+		out.User["Rewards"] = []fields{{
+			"Type": rewardTypes[purchased.Slot], "TypeInfo": purchased.GameRef,
+			"Amount": 1, "SourceType": 7, "NestedRewards": []any{},
+		}}
+	}
 	writeJSON(w, 200, out)
 }

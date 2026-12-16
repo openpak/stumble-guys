@@ -132,3 +132,10 @@ An offer ID covers its owner, slot, item and quoted price. The experimental
 the same ID and price to Rewards on retry. Owned cosmetics incur no debit.
 Receipt validation, premium currency and randomized items are outside this
 flow. Use the website for purchases until client checkout is verified.
+
+The Switch checkout pilot confirmed that the Firefighter offer and dialog
+show the same Token price and that checkout updates the linked inventory.
+The client also needs a typed entry in `User.Rewards` to present the item.
+Only a successful purchase response includes that entry. A normal economy
+refresh returns the inventory without starting another reward presentation.
+Keep public checkout disabled until the presentation is verified in-game.
