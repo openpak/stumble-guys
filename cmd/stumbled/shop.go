@@ -93,7 +93,7 @@ func shopDocument(base []byte, snap emit.Snapshot) ([]byte, error) {
 		}
 		offer, err := json.Marshal(fields{
 			"StartDateTime": offerStart, "EndDateTime": offerEnd, "PurchasableItem": id,
-			"Header": it.GameRef, "Description": "OpenPak Rewards", "Category": "OFFERS",
+			"Header": "OpenPak Rewards", "Description": "Stumble Tokens", "Category": "OFFERS",
 			"Priority": len(offers) + 1, "Platforms": []string{"Switch"}, "Version": "0.1",
 			"IsOneTimeOffer": true, "MaxBuyCount": 1, "BackgroundColor": "#2573BB",
 		})
@@ -106,10 +106,49 @@ func shopDocument(base []byte, snap emit.Snapshot) ([]byte, error) {
 	if len(offers) == start {
 		return base, nil
 	}
+	// The offer card chooses the Token icon by currency name. The confirmation
+	// dialog instead resolves its sprite from Currencies.General. With no
+	// matching entry it falls back to the first currency (usually Gems).
+	currencies, err := withTokenCurrency(doc["Currencies"])
+	if err != nil {
+		return nil, err
+	}
+	doc["Currencies"] = currencies
 	shop["Offers_v2"], _ = json.Marshal(offers)
 	doc["ShopDef"], _ = json.Marshal(shop)
 	doc["PurchasableItems"], _ = json.Marshal(products)
 	return json.Marshal(doc)
+}
+
+func withTokenCurrency(raw json.RawMessage) (json.RawMessage, error) {
+	groups := map[string]json.RawMessage{}
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &groups); err != nil || groups == nil {
+			return nil, errors.New("invalid currency groups")
+		}
+	}
+	var general []fields
+	if rows := groups["General"]; len(rows) > 0 {
+		if err := json.Unmarshal(rows, &general); err != nil {
+			return nil, err
+		}
+	}
+	found := false
+	for _, row := range general {
+		if row["Name"] == walletCurrency {
+			found = true
+			row["Icon"] = "Dust_Icon"
+		}
+	}
+	if !found {
+		general = append(general, fields{"Name": walletCurrency, "FriendlyName": "Stumble Tokens", "Description": "OpenPak Rewards", "Icon": "Dust_Icon", "DefaultAmount": 0, "MaxAmount": 0, "SecondsPerUnit": 0})
+	}
+	rows, err := json.Marshal(general)
+	if err != nil {
+		return nil, err
+	}
+	groups["General"] = rows
+	return json.Marshal(groups)
 }
 
 func (s *server) shopConfig(w http.ResponseWriter, r *http.Request, id identity) bool {

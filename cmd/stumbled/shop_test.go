@@ -131,3 +131,22 @@ func TestShopCheckout(t *testing.T) {
 		t.Fatalf("%d debits", buys)
 	}
 }
+
+func TestConfirmationCurrency(t *testing.T) {
+	raw := json.RawMessage(`{"General":[{"Name":"gems","Icon":"Gem_Icon"}],"Event":[{"Name":"stars"}]}`)
+	for i := 0; i < 2; i++ {
+		var err error
+		raw, err = withTokenCurrency(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	var groups map[string][]fields
+	if json.Unmarshal(raw, &groups) != nil || len(groups["General"]) != 2 || len(groups["Event"]) != 1 {
+		t.Fatal(string(raw))
+	}
+	g := groups["General"]
+	if g[0]["Icon"] != "Gem_Icon" || g[1]["Name"] != "dust" || g[1]["Icon"] != "Dust_Icon" || g[1]["DefaultAmount"] != float64(0) {
+		t.Fatal(g)
+	}
+}
