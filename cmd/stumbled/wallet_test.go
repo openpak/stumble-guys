@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-func TestVerifiedCoinLogin(t *testing.T) {
+func TestVerifiedTokenLogin(t *testing.T) {
 	s, err := newServer(testDSN(t), "", "", []byte("test"))
 	if err != nil {
 		t.Fatal(err)
@@ -51,7 +51,7 @@ func TestVerifiedCoinLogin(t *testing.T) {
 		rec := httptest.NewRecorder()
 		s.ServeHTTP(rec, r)
 		var out struct {
-			User struct{ Balances []coinBalance }
+			User struct{ Balances []tokenBalance }
 		}
 		if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &out) != nil {
 			t.Fatal(rec.Code)
@@ -63,7 +63,7 @@ func TestVerifiedCoinLogin(t *testing.T) {
 			}
 			return
 		}
-		if len(b) != 1 || b[0].Name != "coins" || int(b[0].Amount) != want {
+		if len(b) != 1 || b[0].Name != "tokens" || int(b[0].Amount) != want {
 			t.Fatalf("balances %+v, want %d", b, want)
 		}
 	}

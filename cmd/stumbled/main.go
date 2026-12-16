@@ -37,6 +37,8 @@ func main() {
 	}
 	s.links = newLinksFromEnv()
 	s.rewards = newRewardsInventory()
+	s.shopMode = os.Getenv("STUMBLE_POINTS_SHOP")
+	s.shopPlayer = os.Getenv("STUMBLE_SHOP_PLAYER")
 	s.nxURL, s.nxKey = os.Getenv("NX_INTERNAL_URL"), os.Getenv("NX_INTERNAL_KEY")
 	if s.rewards != nil {
 		log.Printf("[stumble] rewards cosmetics enabled (%s)", s.rewards.base)

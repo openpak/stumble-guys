@@ -112,9 +112,21 @@ ids, field order and bit stream layout from the client's send/receive and Serial
 The server asks nx-baas to verify the complete NSA ID token and checks its
 owner against the login subject. With a matching owner and linked Rewards
 account it revalidates the inventory even inside the usual 60-second cache
-window. User.Balances includes one entry named `coins` with the current
+window. User.Balances includes one entry named `tokens` with the current
 point amount, limited to a nonnegative signed 32-bit integer. A stale
 inventory can still supply skins but cannot supply a balance.
 
 Checkout remains on the OpenPak website. The Switch receipt and pending
 purchase routes do not spend points or grant rewards.
+
+## Optional cosmetic catalogue
+
+The Switch client refreshes its economy at `/user/refresheconomy` when
+entering the Shop. This returns the linked inventory and token balance after
+checking the game session and NSA token. Gems remain separate. The optional
+catalogue adds cosmetic offers to `/user/config` with private cache headers.
+An offer ID covers its owner, slot, item and quoted price. The experimental
+`POST /economy/purchaseV2` handler checks the current catalogue and sends
+the same ID and price to Rewards on retry. Owned cosmetics incur no debit.
+Receipt validation, premium currency and randomized items are outside this
+flow. Use the website for purchases until client checkout is verified.

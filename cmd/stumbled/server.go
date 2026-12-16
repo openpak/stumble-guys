@@ -22,6 +22,8 @@ import (
 var builtinShared []byte
 
 type server struct {
+	shopMode     string
+	shopPlayer   string
 	nxURL, nxKey string
 	users        *store
 	shared       json.RawMessage
@@ -105,7 +107,18 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch path {
 	case "/user/login":
 		s.login(w, r, body)
+	case "/user/refresheconomy":
+		s.economy(w, r, id, nil)
+	case "/economy/purchaseV2":
+		if r.Method != http.MethodPost || len(body) == 0 {
+			writeJSON(w, 400, map[string]string{"error": "invalid purchase"})
+			return
+		}
+		s.economy(w, r, id, body)
 	case "/user/config":
+		if s.shopConfig(w, r, id) {
+			return
+		}
 		// The client caches the config under its ETag and sends If-none-match next time.
 		logRequest("api", r, nil)
 		w.Header().Set("ETag", s.sharedTag)

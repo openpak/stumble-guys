@@ -11,8 +11,8 @@ import (
 	"time"
 )
 
-// BackendBalance uses signed 32-bit amounts. Coins never regenerate locally.
-type coinBalance struct {
+// BackendBalance uses signed 32-bit amounts. Tokens never regenerate locally.
+type tokenBalance struct {
 	Name                                    string
 	Amount                                  int32
 	SecondsPerUnit, MaxAmount, SecondsSince int32

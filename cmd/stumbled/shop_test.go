@@ -1,0 +1,116 @@
+package main
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	emit "github.com/openpak/rewards-emit"
+)
+
+func TestShopDocument(t *testing.T) {
+	item := emit.Ref{Slot: "skin", GameRef: "SKIN6", Price: 30}
+	owned := item
+	owned.Owned = true
+	base := []byte(`{"RoundRewards":[1],"ShopDef":{"Offers_v2":[],"Categories":[]},"PurchasableItems":[]}`)
+	data, err := shopDocument(base, emit.Snapshot{Account: "owner", Items: []emit.Ref{item, owned, {Slot: "unknown", GameRef: "x", Price: 2}}})
+	var doc struct {
+		RoundRewards     []int
+		PurchasableItems []struct {
+			Name   string
+			Prices []struct {
+				Currency string
+				Amount   int
+			}
+		}
+	}
+	if err != nil || json.Unmarshal(data, &doc) != nil || len(doc.PurchasableItems) != 1 || len(doc.RoundRewards) != 1 {
+		t.Fatal(err, string(data))
+	}
+	p := doc.PurchasableItems[0]
+	if p.Name != offerID("owner", item) || p.Name == offerID("other", item) || len(p.Prices) != 1 || p.Prices[0].Amount != 30 || p.Prices[0].Currency != "tokens" {
+		t.Fatal(p)
+	}
+}
+
+func TestShopCheckout(t *testing.T) {
+	s, err := newServer(testDSN(t), "", "", []byte("test"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.users.Close()
+	a := s.users.get("owner")
+	s.shared = []byte(`{"ShopDef":{}}`)
+	token := "h." + base64.RawURLEncoding.EncodeToString([]byte(`{"sub":"owner"}`)) + ".sig"
+	item := emit.Ref{Slot: "skin", GameRef: "SKIN6", Price: 30}
+	code := offerID("linked", item)
+	buys := 0
+	h := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/internal/switch/identity":
+			fmt.Fprint(w, `{"baas_user_id":"owner"}`)
+		case "/internal/v1/adapter/shop":
+			json.NewEncoder(w).Encode(emit.Snapshot{Account: "linked", Balance: 129, Items: []emit.Ref{item}})
+		case "/internal/v1/adapter/redeem":
+			var b map[string]any
+			if r.Method != "POST" || json.NewDecoder(r.Body).Decode(&b) != nil || b["trans_id"] != code || b["subject"] != "owner" || b["game_ref"] != "SKIN6" || b["expected_price"] != float64(30) {
+				t.Error("wrong redeem")
+			}
+			buys++
+			item.Owned = true
+			fmt.Fprint(w, `{"receipt":1,"balance":99}`)
+		case "/internal/v1/adapter/inventory":
+			fmt.Fprint(w, `{"account":"linked","balance":99,"owned":[{"game_ref":"SKIN6","slot":"skin"}]}`)
+		default:
+			t.Error(r.URL.Path)
+		}
+	}))
+	defer h.Close()
+	s.rewards = newRewardsInventoryClient(h.URL, "key", h.Client())
+	s.nxURL, s.nxKey = h.URL, "nx"
+	call := func(route, session, offer string, want int) string {
+		t.Helper()
+		method := "GET"
+		if offer != "" {
+			method = "POST"
+		}
+		r := httptest.NewRequest(method, route, strings.NewReader(fmt.Sprintf(`{"ItemId":%q,"Price":0}`, offer)))
+		r.Header.Set("authorization", fmt.Sprintf(`{"Token":%q}`, session))
+		r.Header.Set("x-authorization", token)
+		rec := httptest.NewRecorder()
+		s.ServeHTTP(rec, r)
+		if rec.Code != want {
+			t.Fatalf("%s returned %d, want %d", route, rec.Code, want)
+		}
+		return rec.Body.String()
+	}
+	const buy = "/economy/purchaseV2"
+	s.shopMode = "preview"
+	if !strings.Contains(call("/user/config", a.Token, "", 200), code) {
+		t.Fatal("missing offer")
+	}
+	call(buy, a.Token, code, 403)
+	s.shopMode = "live"
+	call(buy, "wrong", code, 403)
+	call(buy, a.Token, "unknown", 400)
+	item.Price = 31
+	call(buy, a.Token, code, 409)
+	item.Price = 30
+	for _, route := range []string{buy, buy, "/user/refresheconomy"} {
+		offer := code
+		if route != buy {
+			offer = ""
+		}
+		got := call(route, a.Token, offer, 200)
+		if !strings.Contains(got, "SKIN6") || !strings.Contains(got, `"Amount":99`) {
+			t.Fatal("missing grant or updated balance")
+		}
+	}
+	if buys != 1 {
+		t.Fatalf("%d debits", buys)
+	}
+}

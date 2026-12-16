@@ -67,7 +67,7 @@ func (s *server) login(w http.ResponseWriter, r *http.Request, body []byte) {
 	log.Printf("[stumble] login user=%d version=%s nsa=%t skins=%d emotes=%d", a.ID, req.Version, id.NSAID != "", len(inv.Skins), len(inv.Emotes))
 	out := s.userResponse(a, req.Version, req.DeviceId, id, inv)
 	if verified && inv.walletFresh && inv.Account != "" {
-		out.User["Balances"] = []coinBalance{{Name: "coins", Amount: walletAmount(inv.Balance)}}
+		out.User["Balances"] = []tokenBalance{{Name: walletCurrency, Amount: walletAmount(inv.Balance)}}
 	}
 	writeJSON(w, http.StatusOK, out)
 }

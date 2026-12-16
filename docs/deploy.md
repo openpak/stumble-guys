@@ -45,3 +45,13 @@ Erased: `stumble_accounts` rows of the account, `stumble_collector` bodies conta
 Send `SIGTERM` or `SIGINT` and allow at least ten seconds before forcing a stop.
 Allow active requests up to six seconds to finish. Long-lived connections can close at the deadline.
 Check the service logs before retrying interrupted writes.
+
+## Testing the token shop
+
+Leave `STUMBLE_POINTS_SHOP` unset for website checkout. Set it to
+`preview` to test the native catalogue with spending disabled. Restrict
+offers to one numeric Stumble player ID with `STUMBLE_SHOP_PLAYER`.
+Use `live` only for isolated checkout tests against a test ledger until
+the native purchase and inventory flow is verified. The session, nx-baas
+and Rewards must all be available. Unset the mode and restart to disable
+the catalogue and checkout. Token balance reads remain enabled.
