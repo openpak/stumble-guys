@@ -99,7 +99,7 @@ Stumble Guys on Nintendo Switch (`0100A9E01AE9A000`) plays online through these 
 
 Rounds are deterministic lockstep: every console simulates the round and the Photon server only
 relays inputs and keeps the clock. Sign-in, the game config and matchmaking are stubbed from the
-contract above; inventory is "own everything" and there are no real-money paths.
+contract above; inventory comes from linked Rewards ownership and there are no real-money paths.
 
 Only the owner's own game client was examined (clean room); no server code of the developer,
 Scopely or Exit Games was seen. The hosts and client version come from the live environment
@@ -116,7 +116,7 @@ window. User.Balances includes one entry named `dust` (Stumble Tokens) with the 
 point amount, limited to a nonnegative signed 32-bit integer. A stale
 inventory can still supply skins but cannot supply a balance.
 
-Checkout remains on the OpenPak website. The Switch receipt and pending
+Website checkout remains available alongside the optional in-game catalogue. The Switch receipt and pending
 purchase routes do not spend points or grant rewards.
 
 ## Optional cosmetic catalogue
@@ -127,15 +127,20 @@ checking the game session and NSA token. Gems remain separate. The optional
 catalogue adds cosmetic offers to `/user/config` with private cache headers.
 Switch reads ShopDef.Offers_v2 with the text category OFFERS. Leave OneStopShop and category lists unchanged.
 The confirmation dialog looks up the dust entry in Currencies.General for its Token icon. The entry carries no starting credit.
-An offer ID covers its owner, slot, item and quoted price. The experimental
+An offer ID covers its owner, slot, item and quoted price. The
 `POST /economy/purchaseV2` handler checks the current catalogue and sends
 the same ID and price to Rewards on retry. Owned cosmetics incur no debit.
 Receipt validation, premium currency and randomized items are outside this
-flow. Use the website for purchases until client checkout is verified.
+flow.
 
 The Switch checkout pilot confirmed that the Firefighter offer and dialog
 show the same Token price and that checkout updates the linked inventory.
 The client also needs a typed entry in `User.Rewards` to present the item.
 Only a successful purchase response includes that entry. A normal economy
 refresh returns the inventory without starting another reward presentation.
-Keep public checkout disabled until the presentation is verified in-game.
+Switch 0.82 needs a second unowned offer to return to when OK closes the
+reward screen. The live catalogue is hidden with fewer than two distinct
+eligible items. Checkout rechecks the remaining offers before redeeming.
+If another purchase leaves only one, the server refuses a stale quote
+with HTTP 409 and no debit. An owned retry still returns the receipt
+presentation. Buy the last item on the website.

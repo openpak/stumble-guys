@@ -59,13 +59,14 @@ func TestShopCheckout(t *testing.T) {
 	token := "h." + base64.RawURLEncoding.EncodeToString([]byte(`{"sub":"owner"}`)) + ".sig"
 	item := emit.Ref{Slot: "skin", GameRef: "SKIN6", Price: 30}
 	code := offerID("linked", item)
+	other := emit.Ref{Slot: "skin", GameRef: "SKIN3", Price: 60}
 	buys := 0
 	h := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/internal/switch/identity":
 			fmt.Fprint(w, `{"baas_user_id":"owner"}`)
 		case "/internal/v1/adapter/shop":
-			json.NewEncoder(w).Encode(emit.Snapshot{Account: "linked", Balance: 129, Items: []emit.Ref{item}})
+			json.NewEncoder(w).Encode(emit.Snapshot{Account: "linked", Balance: 129, Items: []emit.Ref{item, other}})
 		case "/internal/v1/adapter/redeem":
 			var b map[string]any
 			if r.Method != "POST" || json.NewDecoder(r.Body).Decode(&b) != nil || b["trans_id"] != code || b["subject"] != "owner" || b["game_ref"] != "SKIN6" || b["expected_price"] != float64(30) {
@@ -117,6 +118,17 @@ func TestShopCheckout(t *testing.T) {
 	item.Price = 31
 	call(buy, a.Token, code, 409)
 	item.Price = 30
+	call(buy, a.Token, code, 409)
+	s.shopItem = ""
+	other.Owned = true
+	if strings.Contains(call("/user/config", a.Token, "", 200), code) {
+		t.Fatal("listed last offer")
+	}
+	call(buy, a.Token, code, 409)
+	other.Owned = false
+	if !strings.Contains(call("/user/config", a.Token, "", 200), code) || buys != 0 {
+		t.Fatal("bad live offer set")
+	}
 	for _, route := range []string{buy, buy, "/user/refresheconomy"} {
 		offer := code
 		if route != buy {

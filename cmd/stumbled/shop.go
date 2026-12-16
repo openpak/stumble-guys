@@ -52,6 +52,17 @@ func eligible(it emit.Ref) bool {
 	return it.Price > 0 && it.Price <= math.MaxInt32 && it.GameRef != ""
 }
 
+// Switch 0.82 returns to the offers list after checkout. If buying the
+// last card empties the list, OK cannot leave the reward screen.
+func hasReturnOffer(snap emit.Snapshot, selected string) bool {
+	for _, it := range snap.Items {
+		if eligible(it) && !it.Owned && it.GameRef != selected {
+			return true
+		}
+	}
+	return false
+}
+
 type fields = map[string]any
 
 func shopDocument(base []byte, snap emit.Snapshot) ([]byte, error) {
@@ -168,6 +179,12 @@ func (s *server) shopConfig(w http.ResponseWriter, r *http.Request, id identity)
 	if s.shopItem != "" {
 		snap.Items = slices.DeleteFunc(snap.Items, func(it emit.Ref) bool { return it.GameRef != s.shopItem })
 	}
+	if s.shopMode == "live" {
+		first := slices.IndexFunc(snap.Items, func(it emit.Ref) bool { return eligible(it) && !it.Owned })
+		if first < 0 || !hasReturnOffer(snap, snap.Items[first].GameRef) {
+			return false
+		}
+	}
 	body, err := shopDocument(s.shared, snap)
 	if err != nil {
 		return false
@@ -220,6 +237,10 @@ func (s *server) economy(w http.ResponseWriter, r *http.Request, id identity, bo
 			return
 		}
 		if !item.Owned {
+			if s.shopItem != "" || !hasReturnOffer(snap, item.GameRef) {
+				fail(http.StatusConflict, "last_offer")
+				return
+			}
 			receipt, err := wallet.Buy(r.Context(), a.Key, item.GameRef, req.ItemId, item.Price)
 			if err != nil {
 				var refusal *emit.Refusal
