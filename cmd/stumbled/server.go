@@ -26,11 +26,12 @@ type server struct {
 	shopPlayer   string
 	shopItem     string
 	nxURL, nxKey string
-	users        *store
+	users        accountStore
 	shared       json.RawMessage
 	sharedTag    string
 	key          []byte
 	mm           *matchmaker
+	rounds       *roundTracker
 	links        switchLinks       // account core, read-only (erasure); nil when not configured
 	profiles     *profileCache     // account core: name and country of the linked account; nil when not configured
 	rewards      *rewardsInventory // OpenPak Rewards: owned and equipped game cosmetics; nil when not configured
@@ -70,7 +71,7 @@ func newServer(dsn, importDir, sharedFile string, key []byte) (*server, error) {
 	}
 	sum := sha256.Sum256(shared)
 	tag := `"` + hex.EncodeToString(sum[:8]) + `"`
-	return &server{users: st, shared: shared, sharedTag: tag, key: key, mm: newMatchmaker()}, nil
+	return &server{users: st, shared: shared, sharedTag: tag, key: key, mm: newMatchmaker(), rounds: newRoundTracker()}, nil
 }
 
 func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -140,7 +141,59 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.equip(w, r, body)
 	case "/matchmaking/create/signature/latest", "/matchmaking/tournamentX/signature":
 		s.matchmakingTicket(w, r, body)
+	case "/matchmaking/create-lobby":
+		s.matchmakingCreateLobby(w, r, id, body)
+	case "/matchmaking/filter":
+		s.matchmakingFilter(w, r)
+	case "/round/finish/v4":
+		s.handleRoundFinish(w, r, id, body, roundKindV4)
+	case "/round/eventfinish/v4":
+		s.handleRoundFinish(w, r, id, body, roundKindEvent)
+	case "/round/tournament/finish/v4", "/round/tournament/finish/v3", "/round/tournament/finish/v1":
+		s.handleRoundFinish(w, r, id, body, roundKindTournament)
+	case "/round/check":
+		writeJSON(w, http.StatusOK, map[string]any{"Valid": true})
+	case "/highscore/crowns/list":
+		s.handleHighscore(w, r, "crowns")
+	case "/highscore/rank/list":
+		s.handleHighscore(w, r, "skill_rating")
+	case "/usersettings":
+		s.handleUserSettings(w, r, id, body)
+	case "/usersettings/photonregion":
+		s.handlePhotonRegion(w, r, id, body)
+	case "/user/terms-of-service", "/user/age":
+		s.handleTermsOrAge(w, r, id)
+	case "/user/news", "/news/getall":
+		// NewsManager deserializes List<NewsItem>; an object {} triggers a parse error.
+		writeJSON(w, http.StatusOK, []any{})
+	case "/discoverability/interactions":
+		// RequestRevealedThumbnails expects List<string>; RevealThumbnail expects List<BackendReward>.
+		writeJSON(w, http.StatusOK, []any{})
+	case "/social/interactions":
+		writeJSON(w, http.StatusOK, map[string]any{
+			"Friends":            []any{},
+			"FriendRequests":     []any{},
+			"PartyInvites":       []any{},
+			"RecommendedFriends": []any{},
+		})
+	case "/playcount":
+		s.handlePlayCount(w, r)
+	case "/missions":
+		writeJSON(w, http.StatusOK, map[string]any{
+			"MissionsProgressionsUpdated": []any{},
+			"MissionsAutoClaimedData":     []any{},
+			"SegmentedMissions":           []any{},
+			"MilestonesAutoClaimedData":   []any{},
+		})
 	default:
+		switch {
+		case path == "/round/finish/v3" || strings.HasPrefix(path, "/round/finish/v3/"):
+			s.handleRoundFinish(w, r, id, body, roundKindV3)
+			return
+		case path == "/round/customroundfinish" || strings.HasPrefix(path, "/round/customroundfinish/"):
+			s.handleRoundFinish(w, r, id, body, roundKindCustom)
+			return
+		}
 		logRequest("api ?", r, body)
 		writeJSON(w, http.StatusOK, map[string]any{})
 	}

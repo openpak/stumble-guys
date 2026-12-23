@@ -29,9 +29,23 @@ type account struct {
 	Country   string `json:"-"` // same
 	Region    string `json:"region"`
 	// Equipped is the client's UserEquippedCosmeticsDto, stored as sent.
-	Equipped json.RawMessage `json:"equipped,omitempty"`
-	Crowns   int             `json:"crowns"`
-	XP       int             `json:"xp"`
+	Equipped    json.RawMessage `json:"equipped,omitempty"`
+	Crowns      int             `json:"crowns"`
+	XP          int             `json:"xp"`
+	SkillRating int             `json:"skillRating"`
+	Settings    json.RawMessage `json:"settings,omitempty"`
+}
+
+// accountStore is the persistence contract for server handlers (implemented by Postgres *store and
+// in-memory test fakes).
+type accountStore interface {
+	get(key string) *account
+	byToken(tok string) *account
+	update(a *account, f func(*account))
+	keepCollector(host string, body []byte)
+	eraseBaas(ctx context.Context, baas []string) (int, []int, error)
+	topAccounts(ctx context.Context, orderBy string, start, count int) ([]*account, error)
+	Close()
 }
 
 // store keeps accounts and the kept analytics bodies in Postgres. Nothing is held in memory.
@@ -54,6 +68,8 @@ CREATE TABLE IF NOT EXISTS stumble_accounts (
 );
 -- 2026-11-05 (prds#131): name and country are the core account's, not ours.
 ALTER TABLE stumble_accounts DROP COLUMN IF EXISTS username, DROP COLUMN IF EXISTS country;
+ALTER TABLE stumble_accounts ADD COLUMN IF NOT EXISTS skill_rating integer NOT NULL DEFAULT 0;
+ALTER TABLE stumble_accounts ADD COLUMN IF NOT EXISTS settings jsonb;
 CREATE TABLE IF NOT EXISTS stumble_collector (
   name        text PRIMARY KEY,
   received_at timestamptz NOT NULL DEFAULT now(),
@@ -175,16 +191,19 @@ func randHex(n int) string {
 	return hex.EncodeToString(b)
 }
 
-const accCols = `id,key,stumble_id,token,created,region,equipped,crowns,xp`
+const accCols = `id,key,stumble_id,token,created,region,equipped,crowns,xp,skill_rating,settings`
 
 func scanAccount(row pgx.Row) (*account, error) {
 	a := &account{}
-	var eq []byte
-	if err := row.Scan(&a.ID, &a.Key, &a.StumbleID, &a.Token, &a.Created, &a.Region, &eq, &a.Crowns, &a.XP); err != nil {
+	var eq, set []byte
+	if err := row.Scan(&a.ID, &a.Key, &a.StumbleID, &a.Token, &a.Created, &a.Region, &eq, &a.Crowns, &a.XP, &a.SkillRating, &set); err != nil {
 		return nil, err
 	}
 	if len(eq) > 0 {
 		a.Equipped = json.RawMessage(eq)
+	}
+	if len(set) > 0 {
+		a.Settings = json.RawMessage(set)
 	}
 	return a, nil
 }
@@ -227,14 +246,39 @@ func (s *store) update(a *account, f func(*account)) {
 	f(a)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	var eq any
+	var eq, set any
 	if len(a.Equipped) > 0 && json.Valid(a.Equipped) {
 		eq = string(a.Equipped)
 	}
-	if _, err := s.pool.Exec(ctx, `UPDATE stumble_accounts SET region=$2,equipped=$3::jsonb,crowns=$4,xp=$5 WHERE id=$1`,
-		a.ID, a.Region, eq, a.Crowns, a.XP); err != nil {
+	if len(a.Settings) > 0 && json.Valid(a.Settings) {
+		set = string(a.Settings)
+	}
+	if _, err := s.pool.Exec(ctx, `UPDATE stumble_accounts SET region=$2,equipped=$3::jsonb,crowns=$4,xp=$5,skill_rating=$6,settings=$7::jsonb WHERE id=$1`,
+		a.ID, a.Region, eq, a.Crowns, a.XP, a.SkillRating, set); err != nil {
 		log.Printf("[stumble] update account %d: %v", a.ID, err)
 	}
+}
+
+// topAccounts returns players ordered for the crowns or trophy (SkillRating) leaderboard.
+func (s *store) topAccounts(ctx context.Context, orderBy string, start, count int) ([]*account, error) {
+	q := `SELECT ` + accCols + ` FROM stumble_accounts ORDER BY crowns DESC, skill_rating DESC, id ASC LIMIT $1 OFFSET $2`
+	if orderBy == "skill_rating" {
+		q = `SELECT ` + accCols + ` FROM stumble_accounts ORDER BY skill_rating DESC, crowns DESC, id ASC LIMIT $1 OFFSET $2`
+	}
+	rows, err := s.pool.Query(ctx, q, count, start)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]*account, 0, count)
+	for rows.Next() {
+		a, err := scanAccount(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
 }
 
 // keepCollector stores one analytics body whole.

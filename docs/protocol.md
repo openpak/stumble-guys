@@ -49,14 +49,78 @@ wallet with a fresh linked Rewards balance adds `dust` (Stumble Tokens).
 
 ## Matchmaking
 
-1. `api`: `/matchmaking/create/signature/latest` with `{Region, GameMode, Variant,
-   IncludedLocally, InclusionList, ExclusionList, StumblePartyParameters}` returns
-   `{Parameters, Signature}`; `Parameters` is the matchmaking request (RequestId, UserId,
-   Region, GameMode, Variant, MaxPlayers, ...).
-2. `matchmaking`: `POST /request` with that object. `GET /request/{RequestId}` is polled and
-   `POST /request/{RequestId}/cancel` cancels. A result is `{Status, Room, Users, Ticket,
+1. `api`: `GET /matchmaking/filter/?optInCrossPlatform={0}&isClosedBeta={1}&deviceId={2}`
+   (`MatchmakingFilterService.RequestMatchmakingFilter`, RVA `0x4F0B0A0`, callback `0x4F0B370`)
+   returns `MatchmakingFilterResponse` (`{"MatchmakingFilter": "<pool>"}`).
+2. `api`: `POST /matchmaking/create/signature/latest` (or `/matchmaking/tournamentX/signature`)
+   with `{Region, GameMode, Variant, IncludedLocally, InclusionList, ExclusionList,
+   StumblePartyParameters}` returns `{Parameters, Signature}`; `Parameters` is the matchmaking
+   request (`RequestId`, `UserId`, `UserName`, `UserSkin`, `UserMMR`, `Region`, `GameMode`,
+   `Variant`, `MaxPlayers`, `ClientAppVersion`, ...).
+3. `api`: `POST /matchmaking/create-lobby`
+   (`MatchmakingNetworkController.RequestPhotonTicketForLobby`, RVA `0x4F09E50`, callback
+   `0x4F0A030`; called by `CustomPartyRoomFinder` at `0x4F2D2C0` and `CreateUGCRoom` at
+   `0x4F2BEB0`) receives `LobbyCreationRequest` (`{LobbyType, VariantId}`) and returns
+   `LobbyCreationResponse` (`{"Ticket": "<jwt>"}`) for Custom Party, Normal Party, and UGC rooms.
+4. `matchmaking`: `POST /request` with that object. `GET /request/{RequestId}` is polled,
+   `PUT /invitation/{RequestId}/join` (`CheckInviteStatus`, RVA `0x4F09C50`) checks invite status,
+   and `POST /request/{RequestId}/cancel` cancels. A result is `{Status, Room, Users, Ticket,
    ClientAppVersion, Region}`; Status is 0 Error, 1 InProgress, 2 Matched, 3 NotFound,
    4 Expired. On Matched the client joins the named Photon room.
+
+## Round Finish and Progression
+
+All backend responses are intercepted by `Backend.HandleResponse` (RVA `0x4FB9A60`): any 200
+response whose JSON starts with `{"User":` is deserialized as `BackendUserResponse` and applied
+through `Backend.UpdateBackendUser` (RVA `0x4FB9E00`).
+
+- `POST /round/finish/v4` (`GameEndRewardsNetworkController.RoundFinishV4`, RVA `0x51A9AD0`),
+  `POST /round/eventfinish/v4` (`0x51A9C10`), and `POST /round/tournament/finish/v4` (`0x51A9D50`)
+  send `RoundFinishV4Request` (`{SignedPayload, ClientViewPayload, ClientViewPlacements, LevelIds,
+  FriendsCount, MissionsProgression}`). `ClientViewPayload` (`GamePayload`, populated by
+  `ClientPayloadService.SetClientViewPayload`, RVA `0x51A54B0` and `TryUpdateLastRoundWinners`,
+  RVA `0x51A5B80`) carries `GameType`, `GameId`, `ExpectedRounds`, `CurrentRound`,
+  `UsersLastRound` (`userId -> round`), and `RoundPayloads` (`round -> {LevelId, Placements,
+  EliminatedPlayers}`).
+- `POST /round/customroundfinish/{extraParams}` (`FinishCustomPartyRound`, RVA `0x51A9E90`),
+  `POST /round/finish/v3/{extraParams}` (`Backend.FinishRound`, RVA `0x4FBC870`), and legacy
+  tournament finish (`/round/tournament/finish/v3` `0x52CB020`, `/v1` `0x4FBC9B0`) send
+  `RoundFinishV3Request` (`{Round, CollectedCurrencies, GameId, GameType, PartyType, ...}`).
+- The server derives rounds won (`0..3`), deduplicates per `(userId, GameId)`, looks up the
+  matching `RoundRewards` entry in the served `SharedData` (falling back to standard defaults),
+  persists `Crowns`, `SkillRating` (trophies), and `Experience` (skipping progression on Custom
+  Party), and returns `BackendUserResponse` with `User.Rewards` populated using client
+  `RewardType` values (`5` PassTokens, `6` XP, `7` Trophies, `8` Crowns).
+- `POST /round/check` (`Backend.CheckPlayers`, RVA `0x4FBCAD0`) replies `{"Valid": true}`.
+
+## Highscore Leaderboards
+
+- `GET /highscore/crowns/list?start={0}&count={1}&country={2}&console={3}`
+  (`Backend.ListCrowns`, RVA `0x4FBB4A0`) and
+  `GET /highscore/rank/list?start={0}&count={1}&country={2}&console={3}`
+  (`Backend.ListRanks`, RVA `0x4FBB270`).
+- `RankingViewController.ProcessRanksResponse` (RVA `0x4DE7D90`) deserializes `RankResult` as
+  `{"scores": [{"User": {...}}, ...]}`. `<GetTrophyRanks>b__20_1` (RVA `0x4DE9060`) reads
+  `User.SkillRating` (`+0x98`) and `<GetCrownRanks>b__21_1` (RVA `0x4DE9070`) reads
+  `User.Crowns` (`+0x9C`).
+
+## User Settings and Metadata Endpoints
+
+- `GET /usersettings` (`UserSettingsNetworkController.GetUserNotificationSettings`, RVA `0x4E04230`)
+  and `POST /usersettings` (`UpdateUserNotificationSettings`, RVA `0x4E049A0`) read and persist
+  `UserSettingsResponse` (`{FriendIsOnlinePush, InvitedToPartyPush, PartyInviteToastNotification,
+  PartyInviteInGameToastNotification, PhotonServerRegion}`).
+- `PUT /usersettings/photonregion` (`PhotonRegionDataStorer.SavePhotonRegionOnBackend`, RVA
+  `0x51D9790`, callback `0x51D9C50`) receives `{"PhotonRegion": "<code>"}` and persists the
+  player's Photon region (also echoed in `User.Region` and `User.Settings.PhotonServerRegion`).
+- `POST /user/terms-of-service` (`0x4DB4790`, `0x4D91CF0`) and `POST /user/age` (`0x4D91AB0`)
+  return `BackendUserResponse` when authenticated.
+- Collection/wrapper routes whose client deserializers require non-empty-object JSON shapes:
+  - `GET /user/news`, `GET /news/getall` (`NewsManager.<TryGetNews>b__19_1`, RVA `0x4DC5B70`) -> `[]` (`List<NewsItem>`).
+  - `GET/POST /discoverability/interactions` (`0x4F92800`, `0x4F92A50`) -> `[]`.
+  - `GET /social/interactions` (`FriendsListNetworkController.GetAllSocialInteractions`, RVA `0x53E2400`) -> `{"Friends":[], "FriendRequests":[], "PartyInvites":[], "RecommendedFriends":[]}`.
+  - `GET /playcount?matchIds=...` (`0x4EFBB00`) -> `{"PlayCounts": {...}}`.
+  - `GET /missions` (`0x51EF9C0`) -> `{"MissionsProgressionsUpdated":[], "MissionsAutoClaimedData":[], "SegmentedMissions":[], "MilestonesAutoClaimedData":[]}`.
 
 ## Rounds (Photon Quantum)
 

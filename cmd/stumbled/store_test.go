@@ -22,7 +22,14 @@ func TestStoreSurvivesRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := s1.get("nsa:abc")
-	s1.update(a, func(a *account) { a.Crowns = 7; a.XP = 99; a.Equipped = []byte(`{"Skin":3}`) })
+	s1.update(a, func(a *account) {
+		a.Crowns = 7
+		a.XP = 99
+		a.SkillRating = 420
+		a.Region = "usw"
+		a.Equipped = []byte(`{"Skin":3}`)
+		a.Settings = []byte(`{"FriendIsOnlinePush":true}`)
+	})
 	s1.keepCollector("api.collector.scopely.io", []byte(`{"e":1}`))
 	s1.Close()
 
@@ -32,7 +39,9 @@ func TestStoreSurvivesRestart(t *testing.T) {
 	}
 	defer s2.Close()
 	b := s2.byToken(a.Token)
-	if b == nil || b.ID != a.ID || b.Crowns != 7 || b.XP != 99 || string(b.Equipped) != `{"Skin": 3}` && string(b.Equipped) != `{"Skin":3}` {
+	if b == nil || b.ID != a.ID || b.Crowns != 7 || b.XP != 99 || b.SkillRating != 420 || b.Region != "usw" ||
+		(string(b.Equipped) != `{"Skin": 3}` && string(b.Equipped) != `{"Skin":3}`) ||
+		len(b.Settings) == 0 {
 		t.Fatalf("lost after restart: %+v", b)
 	}
 	if again := s2.get("nsa:abc"); again.ID != a.ID || again.Token != a.Token {

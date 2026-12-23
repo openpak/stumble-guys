@@ -34,6 +34,7 @@ type mmParams struct {
 	MaxPlayers                   int
 	IncludedLocally              int
 	InclusionList                map[string]any
+	ClientAppVersion             string
 }
 
 // MatchMakingResultStatus.
@@ -48,6 +49,9 @@ const (
 // fillWait is how long a lobby waits for more players before it starts with the ones it has
 // (the game fills the rest with bots).
 var fillWait = 15 * time.Second
+
+// mmTTL bounds how long finished lobbies and requests stay in memory.
+const mmTTL = 15 * time.Minute
 
 type mmRequest struct {
 	p       mmParams
@@ -98,6 +102,7 @@ func (s *server) matchmakingTicket(w http.ResponseWriter, r *http.Request, body 
 		MaxPlayers:                   32,
 		IncludedLocally:              req.IncludedLocally,
 		InclusionList:                map[string]any{},
+		ClientAppVersion:             r.URL.Query().Get("version"),
 	}
 	if req.StumblePartyParameters != nil && req.StumblePartyParameters.MaxPlayers > 0 {
 		p.MaxPlayers = req.StumblePartyParameters.MaxPlayers
@@ -105,6 +110,10 @@ func (s *server) matchmakingTicket(w http.ResponseWriter, r *http.Request, body 
 	if a != nil {
 		s.fill(r.Context(), a)
 		p.UserId, p.UserName = a.ID, a.Username
+		p.UserMMR = a.SkillRating
+		p.UserSkin = equippedSkin(a)
+	} else {
+		p.UserSkin = defaultSkin
 	}
 	pj, _ := json.Marshal(p)
 	// Keyed by session when the call carries one, and always as the newest ticket.
@@ -115,6 +124,50 @@ func (s *server) matchmakingTicket(w http.ResponseWriter, r *http.Request, body 
 	s.mm.tickets["_newest"] = p
 	s.mm.mu.Unlock()
 	writeJSON(w, http.StatusOK, map[string]any{"Parameters": p, "Signature": s.signJWT(map[string]any{"p": string(pj)})})
+}
+
+// matchmakingCreateLobby answers POST /matchmaking/create-lobby (LobbyCreationRequest ->
+// LobbyCreationResponse {Ticket}) used by Custom Party, Normal Party, and UGC room creation.
+func (s *server) matchmakingCreateLobby(w http.ResponseWriter, r *http.Request, id identity, body []byte) {
+	logRequest("api", r, body)
+	var req struct {
+		LobbyType string `json:"LobbyType"`
+		VariantId string `json:"VariantId"`
+	}
+	json.Unmarshal(body, &req)
+	claims := map[string]any{
+		"lobbyType": req.LobbyType,
+		"variant":   req.VariantId,
+		"iat":       time.Now().Unix(),
+		"exp":       time.Now().Add(10 * time.Minute).Unix(),
+	}
+	if s.users != nil && id.Session != "" {
+		if a := s.users.byToken(id.Session); a != nil {
+			claims["uid"] = a.ID
+			claims["sub"] = a.StumbleID
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"Ticket": s.signJWT(claims)})
+}
+
+// matchmakingFilter answers GET /matchmaking/filter/?optInCrossPlatform=...&isClosedBeta=...&deviceId=...
+// with MatchmakingFilterResponse {MatchmakingFilter}.
+func (s *server) matchmakingFilter(w http.ResponseWriter, r *http.Request) {
+	filter := "openpak_crossplay"
+	if strings.EqualFold(r.URL.Query().Get("optInCrossPlatform"), "false") {
+		filter = "openpak_switch"
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"MatchmakingFilter": filter})
+}
+
+func equippedSkin(a *account) string {
+	if a != nil && len(a.Equipped) > 0 {
+		var eq equippedCosmetics
+		if json.Unmarshal(a.Equipped, &eq) == nil && eq.Skin != "" {
+			return eq.Skin
+		}
+	}
+	return defaultSkin
 }
 
 // matchmaking serves matchmaking.stumbleguys.com.
@@ -165,6 +218,9 @@ func (s *server) matchmaking(w http.ResponseWriter, r *http.Request, path string
 		writeJSON(w, http.StatusOK, map[string]any{"Success": true, "Error": ""})
 	case strings.HasPrefix(path, "/request/"):
 		writeJSON(w, http.StatusOK, s.mm.status(strings.TrimPrefix(path, "/request/"), s))
+	case strings.HasPrefix(path, "/invitation/") && strings.HasSuffix(path, "/join"):
+		id := strings.TrimSuffix(strings.TrimPrefix(path, "/invitation/"), "/join")
+		writeJSON(w, http.StatusOK, s.mm.status(id, s))
 	default:
 		writeJSON(w, http.StatusNotFound, map[string]any{"Status": mmNotFound})
 	}
@@ -173,6 +229,7 @@ func (s *server) matchmaking(w http.ResponseWriter, r *http.Request, path string
 func (m *matchmaker) add(p mmParams, s *server) map[string]any {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.pruneLocked(time.Now())
 	if q, ok := m.requests[p.RequestId]; ok {
 		return m.resultLocked(q, s)
 	}
@@ -190,6 +247,20 @@ func (m *matchmaker) add(p mmParams, s *server) map[string]any {
 		l.closed = true
 	}
 	return m.resultLocked(q, s)
+}
+
+func (m *matchmaker) pruneLocked(now time.Time) {
+	cutoff := now.Add(-mmTTL)
+	for id, q := range m.requests {
+		if q.created.Before(cutoff) {
+			delete(m.requests, id)
+		}
+	}
+	for key, l := range m.open {
+		if l.closed && l.opened.Before(cutoff) {
+			delete(m.open, key)
+		}
+	}
 }
 
 func (m *matchmaker) status(id string, s *server) map[string]any {
